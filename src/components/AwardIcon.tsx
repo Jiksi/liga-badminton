@@ -48,7 +48,13 @@ export function AwardGlyph({
   }
 }
 
-export function PlayerAwardIcon({ badge }: { badge: PlayerAwardBadge }) {
+export function PlayerAwardIcon({
+  badge,
+  compactMobile = false,
+}: {
+  badge: PlayerAwardBadge;
+  compactMobile?: boolean;
+}) {
   const [open, setOpen] = useState(false);
   const meta = AWARD_META[badge.id];
 
@@ -82,11 +88,15 @@ export function PlayerAwardIcon({ badge }: { badge: PlayerAwardBadge }) {
           onMouseLeave={handleMouseLeave}
           aria-label={`${meta.shortLabel}: ${badge.metric}`}
           className={cn(
-            "inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            "inline-flex shrink-0 items-center justify-center rounded-full border transition hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            compactMobile ? "h-4 w-4 sm:h-5 sm:w-5" : "h-5 w-5",
             meta.chipClass
           )}
         >
-          <AwardGlyph id={badge.id} className="h-3 w-3" />
+          <AwardGlyph
+            id={badge.id}
+            className={compactMobile ? "h-2.5 w-2.5 sm:h-3 sm:w-3" : "h-3 w-3"}
+          />
         </button>
       </PopoverTrigger>
       <PopoverContent
@@ -124,14 +134,28 @@ export function PlayerAwardIcon({ badge }: { badge: PlayerAwardBadge }) {
 
 export function PlayerAwardIcons({
   badges,
+  compactMobile = false,
+  className,
 }: {
   badges?: PlayerAwardBadge[];
+  compactMobile?: boolean;
+  className?: string;
 }) {
   if (!badges || badges.length === 0) return null;
   return (
-    <span className="inline-flex flex-wrap items-center gap-1">
+    <span
+      className={cn(
+        "inline-flex flex-wrap items-center",
+        compactMobile ? "gap-0.5 sm:gap-1" : "gap-1",
+        className
+      )}
+    >
       {badges.map((b) => (
-        <PlayerAwardIcon key={b.id} badge={b} />
+        <PlayerAwardIcon
+          key={b.id}
+          badge={b}
+          compactMobile={compactMobile}
+        />
       ))}
     </span>
   );

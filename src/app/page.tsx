@@ -266,16 +266,16 @@ function StandingsContent() {
       {/* Main Standings Table — Clean Premier League Layout */}
       <Card className="overflow-hidden py-0 shadow-2xs">
         <div className="overflow-x-auto">
-          <Table className="min-w-[640px]">
+          <Table className="min-w-[420px] sm:min-w-[640px]">
             <TableHeader>
               <TableRow className="border-b border-border bg-muted/60 hover:bg-muted/60">
-                <TableHead className="sticky left-0 z-20 w-14 bg-muted/95 px-3 text-center text-[11px] font-bold uppercase tracking-wider text-muted-foreground backdrop-blur-xs">
+                <TableHead className="sticky left-0 z-20 w-9 min-w-9 max-w-9 bg-muted/95 px-1 text-center text-[11px] font-bold uppercase tracking-wider text-muted-foreground backdrop-blur-xs sm:w-14 sm:min-w-14 sm:max-w-14 sm:px-3">
                   Pos
                 </TableHead>
-                <TableHead className="sticky left-14 z-20 min-w-[190px] bg-muted/95 px-3 text-[11px] font-bold uppercase tracking-wider text-muted-foreground backdrop-blur-xs">
+                <TableHead className="sticky left-9 z-20 w-[124px] min-w-[124px] max-w-[124px] bg-muted/95 px-1.5 text-[11px] font-bold uppercase tracking-wider text-muted-foreground shadow-[inset_-1px_0_0_0_var(--border)] backdrop-blur-xs sm:left-14 sm:w-auto sm:min-w-[190px] sm:max-w-none sm:px-3 sm:shadow-none">
                   Pemain
                 </TableHead>
-                <TableHead className="px-2.5 text-center text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                <TableHead className="px-1.5 text-center text-[11px] font-bold uppercase tracking-wider text-muted-foreground sm:px-2.5">
                   <Tooltip>
                     <TooltipTrigger asChild>
                       <span className="cursor-help">Main</span>
@@ -283,7 +283,7 @@ function StandingsContent() {
                     <TooltipContent>Jumlah Pertandingan Resmi</TooltipContent>
                   </Tooltip>
                 </TableHead>
-                <TableHead className="px-2.5 text-center text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                <TableHead className="px-1.5 text-center text-[11px] font-bold uppercase tracking-wider text-muted-foreground sm:px-2.5">
                   <Tooltip>
                     <TooltipTrigger asChild>
                       <span className="cursor-help">M</span>
@@ -291,7 +291,7 @@ function StandingsContent() {
                     <TooltipContent>Menang</TooltipContent>
                   </Tooltip>
                 </TableHead>
-                <TableHead className="px-2.5 text-center text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                <TableHead className="px-1.5 text-center text-[11px] font-bold uppercase tracking-wider text-muted-foreground sm:px-2.5">
                   <Tooltip>
                     <TooltipTrigger asChild>
                       <span className="cursor-help">S</span>
@@ -299,7 +299,7 @@ function StandingsContent() {
                     <TooltipContent>Seri / Imbang 1-1</TooltipContent>
                   </Tooltip>
                 </TableHead>
-                <TableHead className="px-2.5 text-center text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                <TableHead className="px-1.5 text-center text-[11px] font-bold uppercase tracking-wider text-muted-foreground sm:px-2.5">
                   <Tooltip>
                     <TooltipTrigger asChild>
                       <span className="cursor-help">K</span>
@@ -318,13 +318,13 @@ function StandingsContent() {
                 <TableHead className="hidden px-2.5 text-center text-[11px] font-bold uppercase tracking-wider text-muted-foreground md:table-cell">
                   Set +/-
                 </TableHead>
-                <TableHead className="px-2.5 text-center text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                <TableHead className="px-1.5 text-center text-[11px] font-bold uppercase tracking-wider text-muted-foreground sm:px-2.5">
                   Skor +/-
                 </TableHead>
                 <TableHead className="hidden px-3 text-center text-[11px] font-bold uppercase tracking-wider text-muted-foreground sm:table-cell">
                   5 Terakhir
                 </TableHead>
-                <TableHead className="px-4 text-right text-[11px] font-extrabold uppercase tracking-wider text-foreground">
+                <TableHead className="px-2.5 text-right text-[11px] font-extrabold uppercase tracking-wider text-foreground sm:px-4">
                   Poin
                 </TableHead>
               </TableRow>
@@ -353,7 +353,7 @@ function StandingsContent() {
                       className="group border-b border-border/70 transition-colors hover:bg-muted/40"
                     >
                       {/* Sticky Rank Cell with Premier League zone indicator bar */}
-                      <TableCell className="sticky left-0 z-10 bg-card px-3 py-3 text-center font-mono text-xs font-bold tabular-score group-hover:bg-muted/40">
+                      <TableCell className="sticky left-0 z-10 w-9 min-w-9 max-w-9 bg-card py-2.5 pl-1.5 pr-1 text-center font-mono text-xs font-bold tabular-score group-hover:bg-muted/40 sm:w-14 sm:min-w-14 sm:max-w-14 sm:px-3 sm:py-3">
                         <span
                           aria-hidden="true"
                           className={cn(
@@ -367,7 +367,7 @@ function StandingsContent() {
                         />
                         <span
                           className={cn(
-                            "inline-flex h-6 w-6 items-center justify-center rounded text-xs font-extrabold",
+                            "inline-flex h-5 w-5 items-center justify-center rounded text-[11px] font-extrabold sm:h-6 sm:w-6 sm:text-xs",
                             isLeader
                               ? "bg-amber-500/15 text-amber-700 dark:text-amber-300"
                               : isPodium
@@ -380,43 +380,54 @@ function StandingsContent() {
                       </TableCell>
 
                       {/* Sticky Player Cell + Inline Award Icons */}
-                      <TableCell className="sticky left-14 z-10 bg-card px-3 py-3 group-hover:bg-muted/40">
-                        <div className="flex items-center gap-2.5">
+                      <TableCell className="sticky left-9 z-10 w-[124px] min-w-[124px] max-w-[124px] bg-card px-1.5 py-2.5 shadow-[inset_-1px_0_0_0_var(--border)] group-hover:bg-muted/40 sm:left-14 sm:w-auto sm:min-w-[190px] sm:max-w-none sm:px-3 sm:py-3 sm:shadow-none">
+                        <div className="flex w-[112px] max-w-[112px] items-center gap-1.5 overflow-hidden sm:w-auto sm:max-w-none sm:gap-2.5 sm:overflow-visible">
                           <Link
                             href={`/players/${row.player.id}`}
-                            className="flex min-w-0 items-center gap-2.5 hover:underline"
+                            aria-label={row.player.name}
+                            className="shrink-0"
                           >
                             <PlayerAvatar
                               name={row.player.name}
                               seed={row.player.avatarSeed}
                               avatarStyle={row.player.avatarStyle}
                               size="sm"
+                              className="h-6 w-6 sm:h-8 sm:w-8"
                             />
-                            <span className="truncate text-sm font-bold text-foreground group-hover:text-primary">
-                              {row.player.name}
-                            </span>
                           </Link>
-                          <PlayerAwardIcons badges={row.awardBadges} />
+                          <div className="flex min-w-0 flex-1 flex-col gap-0.5 sm:flex-row sm:items-center sm:gap-2">
+                            <Link
+                              href={`/players/${row.player.id}`}
+                              title={row.player.name}
+                              className="block truncate text-xs font-bold leading-tight text-foreground hover:underline group-hover:text-primary sm:text-sm"
+                            >
+                              {row.player.name}
+                            </Link>
+                            <PlayerAwardIcons
+                              badges={row.awardBadges}
+                              compactMobile
+                            />
+                          </div>
                         </div>
                       </TableCell>
 
                       {/* Main (Played) */}
-                      <TableCell className="px-2.5 py-3 text-center font-mono text-xs font-semibold tabular-score">
+                      <TableCell className="px-1.5 py-2.5 text-center font-mono text-xs font-semibold tabular-score sm:px-2.5 sm:py-3">
                         {row.played}
                       </TableCell>
 
                       {/* Menang */}
-                      <TableCell className="px-2.5 py-3 text-center font-mono text-xs font-semibold text-foreground tabular-score">
+                      <TableCell className="px-1.5 py-2.5 text-center font-mono text-xs font-semibold text-foreground tabular-score sm:px-2.5 sm:py-3">
                         {row.wins}
                       </TableCell>
 
                       {/* Seri */}
-                      <TableCell className="px-2.5 py-3 text-center font-mono text-xs text-muted-foreground tabular-score">
+                      <TableCell className="px-1.5 py-2.5 text-center font-mono text-xs text-muted-foreground tabular-score sm:px-2.5 sm:py-3">
                         {row.draws}
                       </TableCell>
 
                       {/* Kalah */}
-                      <TableCell className="px-2.5 py-3 text-center font-mono text-xs text-muted-foreground tabular-score">
+                      <TableCell className="px-1.5 py-2.5 text-center font-mono text-xs text-muted-foreground tabular-score sm:px-2.5 sm:py-3">
                         {row.losses}
                       </TableCell>
 
@@ -441,7 +452,7 @@ function StandingsContent() {
                       </TableCell>
 
                       {/* Skor +/- */}
-                      <TableCell className="px-2.5 py-3 text-center font-mono text-xs font-semibold tabular-score">
+                      <TableCell className="px-1.5 py-2.5 text-center font-mono text-xs font-semibold tabular-score sm:px-2.5 sm:py-3">
                         <span
                           className={cn(
                             row.pointDiff > 0
@@ -485,10 +496,10 @@ function StandingsContent() {
                       </TableCell>
 
                       {/* Total Points */}
-                      <TableCell className="bg-muted/25 px-4 py-3 text-right">
+                      <TableCell className="bg-muted/25 px-2.5 py-2.5 text-right sm:px-4 sm:py-3">
                         <Tooltip>
                           <TooltipTrigger asChild>
-                            <span className="cursor-help font-mono text-base font-black text-foreground tabular-score">
+                            <span className="cursor-help font-mono text-sm font-black text-foreground tabular-score sm:text-base">
                               {row.totalPoints}
                             </span>
                           </TooltipTrigger>

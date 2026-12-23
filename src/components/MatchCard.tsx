@@ -2,11 +2,10 @@
 
 import React from "react";
 import Link from "next/link";
-import { MonitorPlay, Radio } from "lucide-react";
+import { Radio } from "lucide-react";
 import { PlayerAvatar } from "./PlayerAvatar";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 export interface MatchPlayerRef {
@@ -224,21 +223,18 @@ export function MatchCard({
       </div>
 
       {/* Footer Actions */}
-      {(!isCompleted || actions) && (
+      {actions && (
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/70 pt-2.5">
-          {!isCompleted ? (
-            <Button asChild variant="secondary" size="sm" className="h-8 text-xs font-bold">
-              <Link href={`/scoreboard?matchId=${match.id}`}>
-                <MonitorPlay className="mr-1.5 h-3.5 w-3.5" />
-                Buka di Scoreboard
-              </Link>
-            </Button>
-          ) : (
+          {isCompleted ? (
             <span className="font-mono text-[11px] text-muted-foreground tabular-score">
               Total Skor: {match.totalPointsA} – {match.totalPointsB}
             </span>
+          ) : (
+            <span className="text-[11px] text-muted-foreground">
+              Menunggu input skor akhir
+            </span>
           )}
-          {actions && <div className="flex items-center gap-1.5">{actions}</div>}
+          <div className="flex items-center gap-1.5">{actions}</div>
         </div>
       )}
     </Card>

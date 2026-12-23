@@ -19,9 +19,9 @@ Website pelacakan liga badminton berbasis **Next.js 15 (App Router) + TypeScript
 - **Data Pemain Ringkas & Avatar Inkfolk (`/players`):**
   - Data pemain fokus pada nama dan avatar vektor deterministik dari **[Inkfolk](https://ink-folk.vercel.app)** (`folk`, `studio`, `clay`, `pop`, `doodle`, `ink`).
   - Profil individu lengkap dengan grafik tren poin kumulatif per sesi, partner chemistry, dan rekor lawan.
-- **Matchday & Live Scoreboard Digital (`/matchdays`, `/scoreboard`):**
+- **Matchday & Input Skor (`/matchdays`):**
   - Check-in kehadiran pemain (`+1 poin`), indikator kuota laga harian, dan tombol **Acak Pasangan Adil**.
-  - Live Scoreboard pinggir lapangan dengan area ketuk `+1` ergonomis, deteksi *Deuce / Set Point / Match Point*, indikator perubahan belum disimpan, dan penyimpanan langsung ke klasemen.
+  - Input skor akhir pertandingan (Set 1, Set 2, Set 3) langsung dari halaman Matchday dan otomatis memperbarui klasemen.
 
 ## Menjalankan Secara Lokal
 

@@ -238,7 +238,7 @@ async function main() {
     date: "2026-12-23T19:00:00+08:00",
     venue: "GOR Tepok Bulu Sentral, Lapangan 1 & 2",
     status: "LIVE",
-    notes: "Sesi berlangsung malam ini! Match #3 & #4 siap dijalankan di Live Scoreboard.",
+    notes: "Sesi berlangsung malam ini! Match #3 & #4 menunggu input skor akhir di Matchday.",
     attendees: ["Dimas", "Raka", "Nadia", "Bima", "Reza", "Kevin", "Siti", "Andi"],
     matches: [
       { court: "Lapangan 1", a1: "Reza", a2: "Kevin", b1: "Dimas", b2: "Bima", s1A: 21, s1B: 18, s2A: 19, s2B: 21, status: "COMPLETED" },

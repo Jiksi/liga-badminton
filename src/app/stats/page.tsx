@@ -426,8 +426,8 @@ function StatsPageContent() {
               {dashboard?.liveMatches.length ?? 0}
             </div>
             <div className="mt-0.5 text-[11px] text-muted-foreground">
-              <Link href="/scoreboard" className="font-semibold text-primary hover:underline">
-                Buka Live Scoreboard →
+              <Link href="/matchdays" className="font-semibold text-primary hover:underline">
+                Lihat di Matchday →
               </Link>
             </div>
           </CardContent>

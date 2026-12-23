@@ -13,6 +13,7 @@ async function main() {
       subtitle: "Rabu Rutin • 2 Set × 21 Poin • Ganda Fleksibel",
       venue: "GOR Badminton Kantor",
       playDay: "Rabu",
+      themeColor: "#37003c",
     },
   });
 

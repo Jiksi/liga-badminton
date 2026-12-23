@@ -4,6 +4,8 @@ import "./globals.css";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { AuthProvider } from "@/components/AuthProvider";
 import { Navbar } from "@/components/Navbar";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import { Toaster } from "@/components/ui/sonner";
 
 const jakarta = Plus_Jakarta_Sans({
   subsets: ["latin"],
@@ -24,9 +26,9 @@ const jetbrains = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Liga Badminton Kantor — Klasemen, Matchday & Live Scoreboard",
+  title: "Liga Badminton — Klasemen, Statistik, Matchday & Live Scoreboard",
   description:
-    "Platform lengkap pelacakan liga badminton kantor setiap hari Rabu: klasemen individu & poin kehadiran, jadwal matchday, live scoreboard digital, partner chemistry, dan statistik head-to-head.",
+    "Platform klasemen liga badminton, statistik musim & head-to-head, jadwal matchday, dan live scoreboard digital.",
 };
 
 export default function RootLayout({
@@ -35,19 +37,22 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="id" className="dark" suppressHydrationWarning>
+    <html lang="id" suppressHydrationWarning>
       <body
         className={`${jakarta.variable} ${outfit.variable} ${jetbrains.variable} min-h-screen font-sans antialiased`}
       >
         <ThemeProvider>
-          <AuthProvider>
-            <div className="court-grid-bg min-h-screen pb-20 lg:pb-10">
-              <Navbar />
-              <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:py-8">
-                {children}
-              </main>
-            </div>
-          </AuthProvider>
+          <TooltipProvider delayDuration={150}>
+            <AuthProvider>
+              <div className="min-h-screen bg-background pb-20 lg:pb-12">
+                <Navbar />
+                <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:py-8">
+                  {children}
+                </main>
+              </div>
+              <Toaster richColors position="top-right" />
+            </AuthProvider>
+          </TooltipProvider>
         </ThemeProvider>
       </body>
     </html>

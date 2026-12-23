@@ -11,26 +11,64 @@ import { useSearchParams } from "next/navigation";
 import {
   CalendarDays,
   Check,
-  CheckCircle2,
   Edit3,
   Plus,
   Radio,
   Shuffle,
   Trash2,
   UserCheck,
-  X,
 } from "lucide-react";
+import { toast } from "sonner";
 import { useAuth } from "@/components/AuthProvider";
+import { useTheme } from "@/components/ThemeProvider";
 import { PlayerAvatar } from "@/components/PlayerAvatar";
 import { MatchCard, type MatchItem } from "@/components/MatchCard";
 import { formatDateID, formatScoringLabel } from "@/lib/scoring";
+import { Card, CardContent } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Switch } from "@/components/ui/switch";
+import { Skeleton } from "@/components/ui/skeleton";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+import { cn } from "@/lib/utils";
 
 interface Player {
   id: string;
   name: string;
-  nickname: string;
-  department: string;
-  avatarColor: string;
+  avatarSeed: string;
+  avatarStyle: string;
   isActive: boolean;
 }
 
@@ -73,6 +111,7 @@ function MatchdaysContent() {
   const searchParams = useSearchParams();
   const initialId = searchParams.get("id");
   const { isAdmin, openLoginModal } = useAuth();
+  const { leagueSettings } = useTheme();
 
   const [seasons, setSeasons] = useState<Season[]>([]);
   const [seasonId, setSeasonId] = useState<string>("");
@@ -80,20 +119,25 @@ function MatchdaysContent() {
   const [matchdays, setMatchdays] = useState<Matchday[]>([]);
   const [selectedId, setSelectedId] = useState<string>(initialId || "");
   const [loading, setLoading] = useState(true);
-  const [toast, setToast] = useState<string>("");
 
-  // Modals
+  // Dialogs
   const [createMdOpen, setCreateMdOpen] = useState(false);
   const [attendanceModalOpen, setAttendanceModalOpen] = useState(false);
   const [matchModalOpen, setMatchModalOpen] = useState(false);
   const [editingMatch, setEditingMatch] = useState<MatchItem | null>(null);
+  const [confirmDeleteMd, setConfirmDeleteMd] = useState(false);
+  const [pendingDeleteMatchId, setPendingDeleteMatchId] = useState<
+    string | null
+  >(null);
 
   // Create Matchday Form
   const [mdTitle, setMdTitle] = useState("");
   const [mdDate, setMdDate] = useState(getNextWednesdayISO());
-  const [mdVenue, setMdVenue] = useState("GOR Tepok Bulu Sentral, Lapangan 1 & 2");
+  const [mdVenue, setMdVenue] = useState("");
   const [mdNotes, setMdNotes] = useState("");
-  const [mdStatus, setMdStatus] = useState<"SCHEDULED" | "LIVE" | "COMPLETED">("LIVE");
+  const [mdStatus, setMdStatus] = useState<"SCHEDULED" | "LIVE" | "COMPLETED">(
+    "LIVE"
+  );
 
   // Attendance selection
   const [checkedPlayerIds, setCheckedPlayerIds] = useState<string[]>([]);
@@ -101,7 +145,9 @@ function MatchdaysContent() {
   // Create/Edit Match Form
   const [court, setCourt] = useState("Lapangan 1");
   const [isOfficial, setIsOfficial] = useState(true);
-  const [scoringFormat, setScoringFormat] = useState<"TWO_SET_21" | "ONE_SET_30" | "BO3_21">("TWO_SET_21");
+  const [scoringFormat, setScoringFormat] = useState<
+    "TWO_SET_21" | "ONE_SET_30" | "BO3_21"
+  >("TWO_SET_21");
   const [a1, setA1] = useState("");
   const [a2, setA2] = useState("");
   const [b1, setB1] = useState("");
@@ -116,11 +162,6 @@ function MatchdaysContent() {
   const [formError, setFormError] = useState("");
   const [saving, setSaving] = useState(false);
 
-  const showToast = (msg: string) => {
-    setToast(msg);
-    setTimeout(() => setToast(""), 3500);
-  };
-
   const loadAll = useCallback(
     async (targetSeason?: string) => {
       setLoading(true);
@@ -129,6 +170,9 @@ function MatchdaysContent() {
           fetch("/api/seasons", { cache: "no-store" }),
           fetch("/api/players", { cache: "no-store" }),
         ]);
+        if (!seasonsRes.ok || !playersRes.ok) {
+          throw new Error("Gagal memuat data matchday.");
+        }
         const sData: Season[] = await seasonsRes.json();
         const pData: Player[] = await playersRes.json();
         setSeasons(sData);
@@ -142,17 +186,25 @@ function MatchdaysContent() {
         setSeasonId(chosenSeason);
 
         const mdRes = await fetch(
-          chosenSeason ? `/api/matchdays?seasonId=${chosenSeason}` : "/api/matchdays",
+          chosenSeason
+            ? `/api/matchdays?seasonId=${chosenSeason}`
+            : "/api/matchdays",
           { cache: "no-store" }
         );
-        const mdData: Matchday[] = await mdRes.json();
-        setMatchdays(mdData);
-
-        setSelectedId((prev) => {
-          if (initialId && mdData.some((m) => m.id === initialId)) return initialId;
-          if (prev && mdData.some((m) => m.id === prev)) return prev;
-          return mdData[0]?.id || "";
-        });
+        if (mdRes.ok) {
+          const mdData: Matchday[] = await mdRes.json();
+          setMatchdays(mdData);
+          setSelectedId((prev) => {
+            if (initialId && mdData.some((m) => m.id === initialId))
+              return initialId;
+            if (prev && mdData.some((m) => m.id === prev)) return prev;
+            return mdData[0]?.id || "";
+          });
+        }
+      } catch (err) {
+        toast.error(
+          err instanceof Error ? err.message : "Gagal memuat data matchday"
+        );
       } finally {
         setLoading(false);
       }
@@ -169,7 +221,6 @@ function MatchdaysContent() {
     [matchdays, selectedId]
   );
 
-  // Count how many official matches each player has in activeMatchday
   const matchCountByPlayer = useMemo(() => {
     const map = new Map<string, number>();
     if (!activeMatchday) return map;
@@ -189,8 +240,9 @@ function MatchdaysContent() {
 
   const openCreateMatchday = () => {
     const nextNum = matchdays.length + 1;
-    setMdTitle(`Matchday #${nextNum} — Rabu Rutin`);
+    setMdTitle(`Matchday #${nextNum} — ${leagueSettings.playDay || "Rabu"} Rutin`);
     setMdDate(getNextWednesdayISO());
+    setMdVenue(leagueSettings.venue || "GOR Badminton Kantor");
     setMdNotes("");
     setMdStatus("LIVE");
     setFormError("");
@@ -223,13 +275,15 @@ function MatchdaysContent() {
       setCreateMdOpen(false);
       setSelectedId(json.id);
       await loadAll(seasonId);
-      showToast("Matchday Rabu berhasil dibuat!");
+      toast.success("Matchday berhasil dibuat");
     } finally {
       setSaving(false);
     }
   };
 
-  const handleUpdateStatus = async (status: "SCHEDULED" | "LIVE" | "COMPLETED") => {
+  const handleUpdateStatus = async (
+    status: "SCHEDULED" | "LIVE" | "COMPLETED"
+  ) => {
     if (!activeMatchday) return;
     const res = await fetch(`/api/matchdays/${activeMatchday.id}`, {
       method: "PATCH",
@@ -238,20 +292,30 @@ function MatchdaysContent() {
     });
     if (res.ok) {
       await loadAll(seasonId);
-      showToast(`Status diubah ke ${status === "LIVE" ? "Berlangsung" : status === "COMPLETED" ? "Selesai" : "Terjadwal"}`);
+      toast.success(
+        `Status diubah ke ${
+          status === "LIVE"
+            ? "Berlangsung (LIVE)"
+            : status === "COMPLETED"
+            ? "Selesai"
+            : "Terjadwal"
+        }`
+      );
     }
   };
 
-  const handleDeleteMatchday = async () => {
+  const executeDeleteMatchday = async () => {
     if (!activeMatchday) return;
-    if (!confirm(`Hapus "${activeMatchday.title}" beserta seluruh pertandingan di dalamnya?`)) return;
     const res = await fetch(`/api/matchdays/${activeMatchday.id}`, {
       method: "DELETE",
     });
+    setConfirmDeleteMd(false);
     if (res.ok) {
       setSelectedId("");
       await loadAll(seasonId);
-      showToast("Matchday dihapus");
+      toast.success("Matchday dihapus");
+    } else {
+      toast.error("Gagal menghapus matchday");
     }
   };
 
@@ -265,21 +329,34 @@ function MatchdaysContent() {
     if (!activeMatchday) return;
     setSaving(true);
     try {
-      const res = await fetch(`/api/matchdays/${activeMatchday.id}/attendance`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ playerIds: checkedPlayerIds }),
-      });
+      const res = await fetch(
+        `/api/matchdays/${activeMatchday.id}/attendance`,
+        {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ playerIds: checkedPlayerIds }),
+        }
+      );
       if (res.ok) {
         setAttendanceModalOpen(false);
         await loadAll(seasonId);
-        showToast(
-          `Kehadiran diperbarui (${checkedPlayerIds.length} pemain dapat +${activeMatchday.season.attendancePoints} pt)`
+        toast.success(
+          `Kehadiran diperbarui (${checkedPlayerIds.length} pemain dapat +${activeMatchday.season.attendancePoints} poin)`
         );
+      } else {
+        toast.error("Gagal menyimpan kehadiran");
       }
     } finally {
       setSaving(false);
     }
+  };
+
+  const pickFairFour = (pool: Player[], countMap: Map<string, number>) => {
+    const shuffled = [...pool].sort(() => Math.random() - 0.5);
+    shuffled.sort(
+      (x, y) => (countMap.get(x.id) ?? 0) - (countMap.get(y.id) ?? 0)
+    );
+    return shuffled.slice(0, 4);
   };
 
   const openNewMatchModal = () => {
@@ -288,8 +365,10 @@ function MatchdaysContent() {
     setCourt("Lapangan 1");
     setIsOfficial(true);
     setScoringFormat(
-      (activeMatchday.season.scoringFormat as "TWO_SET_21" | "ONE_SET_30" | "BO3_21") ||
-        "TWO_SET_21"
+      (activeMatchday.season.scoringFormat as
+        | "TWO_SET_21"
+        | "ONE_SET_30"
+        | "BO3_21") || "TWO_SET_21"
     );
     setIncludeScores(false);
     setSet1A("21");
@@ -300,7 +379,6 @@ function MatchdaysContent() {
     setSet3B("");
     setFormError("");
 
-    // Pre-fill smart random 4 from attendees with fewest matches!
     const pool =
       activeMatchday.attendances.length >= 4
         ? activeMatchday.attendances.map((a) => a.player)
@@ -318,7 +396,8 @@ function MatchdaysContent() {
     setCourt(m.court || "Lapangan 1");
     setIsOfficial(m.isOfficial);
     setScoringFormat(
-      (m.scoringFormat as "TWO_SET_21" | "ONE_SET_30" | "BO3_21") || "TWO_SET_21"
+      (m.scoringFormat as "TWO_SET_21" | "ONE_SET_30" | "BO3_21") ||
+        "TWO_SET_21"
     );
     setA1(m.teamAPlayer1.id);
     setA2(m.teamAPlayer2.id);
@@ -334,12 +413,6 @@ function MatchdaysContent() {
     setSet3B(m.set3B != null ? String(m.set3B) : "");
     setFormError("");
     setMatchModalOpen(true);
-  };
-
-  const pickFairFour = (pool: Player[], countMap: Map<string, number>) => {
-    const shuffled = [...pool].sort(() => Math.random() - 0.5);
-    shuffled.sort((x, y) => (countMap.get(x.id) ?? 0) - (countMap.get(y.id) ?? 0));
-    return shuffled.slice(0, 4);
   };
 
   const handleQuickShuffle = () => {
@@ -428,30 +501,36 @@ function MatchdaysContent() {
 
       setMatchModalOpen(false);
       await loadAll(seasonId);
-      showToast(
+      toast.success(
         editingMatch
-          ? "Pertandingan diperbarui!"
+          ? "Pertandingan diperbarui"
           : includeScores
-          ? "Hasil pertandingan disimpan!"
-          : "Pertandingan dijadwalkan (siap di Live Scoreboard)!"
+          ? "Hasil pertandingan disimpan"
+          : "Pertandingan dijadwalkan (siap di Live Scoreboard)"
       );
     } finally {
       setSaving(false);
     }
   };
 
-  const handleDeleteMatch = async (matchId: string) => {
-    if (!confirm("Hapus pertandingan ini?")) return;
-    const res = await fetch(`/api/matches/${matchId}`, { method: "DELETE" });
+  const executeDeleteMatch = async () => {
+    if (!pendingDeleteMatchId) return;
+    const targetId = pendingDeleteMatchId;
+    setPendingDeleteMatchId(null);
+    const res = await fetch(`/api/matches/${targetId}`, { method: "DELETE" });
     if (res.ok) {
       await loadAll(seasonId);
-      showToast("Pertandingan dihapus");
+      toast.success("Pertandingan dihapus");
+    } else {
+      toast.error("Gagal menghapus pertandingan");
     }
   };
 
   const availablePlayers = useMemo(() => {
     if (!activeMatchday) return players;
-    const attendeeSet = new Set(activeMatchday.attendances.map((a) => a.playerId));
+    const attendeeSet = new Set(
+      activeMatchday.attendances.map((a) => a.playerId)
+    );
     return [...players]
       .filter((p) => p.isActive || attendeeSet.has(p.id))
       .sort((x, y) => {
@@ -464,118 +543,123 @@ function MatchdaysContent() {
 
   return (
     <div className="space-y-6">
-      {toast && (
-        <div className="fixed right-4 top-20 z-50 flex items-center gap-2 rounded-xl border border-emerald-500/40 bg-emerald-500 px-4 py-2.5 text-sm font-bold text-slate-950 shadow-xl">
-          <CheckCircle2 className="h-4 w-4" />
-          {toast}
-        </div>
-      )}
-
       {/* Header */}
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+      <div className="flex flex-col justify-between gap-4 rounded-xl border border-border bg-card p-4 shadow-2xs sm:flex-row sm:items-center sm:p-5">
         <div>
-          <h1 className="flex items-center gap-2 font-display text-2xl font-black sm:text-3xl">
-            <CalendarDays className="h-7 w-7 text-emerald-500" />
-            Matchday Rabu &amp; Kehadiran
+          <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-muted-foreground">
+            <CalendarDays className="h-3.5 w-3.5 text-primary" />
+            <span>Jadwal &amp; Hasil Sesi</span>
+          </div>
+          <h1 className="mt-1 font-display text-2xl font-black tracking-tight sm:text-3xl">
+            Matchday &amp; Kehadiran
           </h1>
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-            Check-in pemain hadir (+1 poin), pantau jatah 2 match per Rabu, dan
-            kelola hasil pertandingan 2 set.
-          </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2.5">
           {seasons.length > 0 && (
-            <select
-              value={seasonId}
-              onChange={(e) => loadAll(e.target.value)}
-              className="rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm font-bold outline-none dark:border-slate-700 dark:bg-slate-900"
-            >
-              {seasons.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
-                </option>
-              ))}
-            </select>
+            <Select value={seasonId} onValueChange={(val) => loadAll(val)}>
+              <SelectTrigger className="h-9 w-52 text-xs font-semibold">
+                <SelectValue placeholder="Pilih Musim" />
+              </SelectTrigger>
+              <SelectContent>
+                {seasons.map((s) => (
+                  <SelectItem key={s.id} value={s.id} className="text-xs">
+                    {s.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           )}
 
           {isAdmin ? (
-            <button
-              onClick={openCreateMatchday}
-              className="inline-flex items-center gap-2 rounded-xl bg-emerald-500 px-4 py-2 text-sm font-extrabold text-slate-950 shadow-md shadow-emerald-500/20 transition hover:bg-emerald-400"
-            >
-              <Plus className="h-4 w-4" />
+            <Button size="sm" onClick={openCreateMatchday} className="font-bold">
+              <Plus className="mr-1.5 h-4 w-4" />
               Matchday Baru
-            </button>
+            </Button>
           ) : (
-            <button
+            <Button
+              variant="outline"
+              size="sm"
               onClick={openLoginModal}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-3.5 py-2 text-xs font-bold text-emerald-500 transition hover:bg-emerald-500/20"
+              className="font-bold"
             >
               Login Admin untuk Kelola
-            </button>
+            </Button>
           )}
         </div>
       </div>
 
       {loading && matchdays.length === 0 ? (
-        <div className="h-72 animate-pulse rounded-3xl bg-slate-200/70 dark:bg-slate-800/50" />
+        <Skeleton className="h-72 w-full rounded-xl" />
       ) : matchdays.length === 0 ? (
-        <div className="surface-card rounded-3xl p-12 text-center">
-          <CalendarDays className="mx-auto h-12 w-12 text-slate-400" />
-          <h2 className="mt-3 font-display text-lg font-bold">
-            Belum Ada Matchday di Musim Ini
-          </h2>
-          <p className="mt-1 text-sm text-slate-500">
-            Admin dapat membuat Matchday Rabu pertama untuk mulai mencatat
-            kehadiran dan skor.
-          </p>
-        </div>
+        <Card className="py-12 text-center">
+          <CardContent className="space-y-2">
+            <CalendarDays className="mx-auto h-10 w-10 text-muted-foreground" />
+            <h2 className="font-display text-base font-bold">
+              Belum Ada Matchday di Musim Ini
+            </h2>
+            <p className="text-xs text-muted-foreground">
+              Admin dapat membuat Matchday pertama untuk mulai mencatat kehadiran
+              dan skor.
+            </p>
+          </CardContent>
+        </Card>
       ) : (
         <div className="grid gap-6 lg:grid-cols-12">
           {/* Left Rail: Matchdays List */}
-          <div className="space-y-2.5 lg:col-span-4">
-            <div className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+          <div className="space-y-2 lg:col-span-4">
+            <div className="px-1 text-xs font-bold uppercase tracking-wider text-muted-foreground">
               Daftar Sesi ({matchdays.length})
             </div>
             {matchdays.map((md) => {
               const selected = activeMatchday?.id === md.id;
               return (
                 <button
+                  type="button"
                   key={md.id}
                   onClick={() => setSelectedId(md.id)}
-                  className={`w-full rounded-2xl border p-4 text-left transition ${
+                  className={cn(
+                    "w-full rounded-xl border p-4 text-left transition",
                     selected
-                      ? "border-emerald-500 bg-emerald-500/10 shadow-md"
-                      : "surface-card hover:border-emerald-500/40"
-                  }`}
+                      ? "border-primary bg-card ring-1 ring-primary/30 shadow-xs"
+                      : "border-border bg-card hover:border-primary/40 hover:bg-muted/30"
+                  )}
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="font-display text-sm font-extrabold">
                       {md.title}
                     </div>
                     {md.status === "LIVE" ? (
-                      <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-rose-500/15 px-2 py-0.5 text-[10px] font-bold text-rose-500">
+                      <Badge
+                        variant="destructive"
+                        className="shrink-0 gap-1 text-[10px] font-bold"
+                      >
                         <Radio className="h-2.5 w-2.5 animate-pulse" />
                         LIVE
-                      </span>
+                      </Badge>
                     ) : md.status === "COMPLETED" ? (
-                      <span className="shrink-0 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-500">
+                      <Badge
+                        variant="outline"
+                        className="shrink-0 border-emerald-500/40 bg-emerald-500/10 text-[10px] font-bold text-emerald-700 dark:text-emerald-300"
+                      >
                         Selesai
-                      </span>
+                      </Badge>
                     ) : (
-                      <span className="shrink-0 rounded-full bg-sky-500/15 px-2 py-0.5 text-[10px] font-bold text-sky-500">
+                      <Badge
+                        variant="secondary"
+                        className="shrink-0 text-[10px] font-semibold"
+                      >
                         Terjadwal
-                      </span>
+                      </Badge>
                     )}
                   </div>
-                  <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                  <div className="mt-1 text-xs text-muted-foreground">
                     {formatDateID(md.date)}
                   </div>
-                  <div className="mt-2.5 flex items-center gap-3 font-mono text-[11px] font-bold text-slate-600 dark:text-slate-300">
+                  <div className="mt-2.5 flex items-center gap-3 font-mono text-[11px] font-bold text-foreground/80">
                     <span>{md.attendances.length} Hadir</span>
                     <span>•</span>
-                    <span>{md.matches.length} Match</span>
+                    <span>{md.matches.length} Laga</span>
                   </div>
                 </button>
               );
@@ -585,153 +669,178 @@ function MatchdaysContent() {
           {/* Right Detail Area */}
           {activeMatchday && (
             <div className="space-y-6 lg:col-span-8">
-              {/* Active Matchday Info Card */}
-              <div className="surface-card rounded-3xl p-5">
-                <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
-                  <div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h2 className="font-display text-xl font-black">
-                        {activeMatchday.title}
-                      </h2>
-                      <span className="rounded-lg bg-emerald-500/15 px-2.5 py-0.5 text-xs font-bold text-emerald-500">
-                        {formatScoringLabel(
-                          activeMatchday.season.scoringFormat,
-                          activeMatchday.season.pointsPerSet
-                        )}
-                      </span>
-                    </div>
-                    <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                      {formatDateID(activeMatchday.date)}
-                      {activeMatchday.venue ? ` • ${activeMatchday.venue}` : ""}
-                    </p>
-                    {activeMatchday.notes && (
-                      <p className="mt-2 rounded-xl bg-slate-100/80 px-3 py-2 text-xs text-slate-600 dark:bg-slate-900/60 dark:text-slate-300">
-                        {activeMatchday.notes}
+              <Card className="py-5 shadow-2xs">
+                <CardContent className="space-y-5 px-5">
+                  <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h2 className="font-display text-xl font-black">
+                          {activeMatchday.title}
+                        </h2>
+                        <Badge variant="secondary" className="text-xs">
+                          {formatScoringLabel(
+                            activeMatchday.season.scoringFormat,
+                            activeMatchday.season.pointsPerSet
+                          )}
+                        </Badge>
+                      </div>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        {formatDateID(activeMatchday.date)}
+                        {activeMatchday.venue ? ` • ${activeMatchday.venue}` : ""}
                       </p>
-                    )}
-                  </div>
-
-                  {isAdmin && (
-                    <div className="flex flex-wrap items-center gap-2">
-                      <select
-                        value={activeMatchday.status}
-                        onChange={(e) =>
-                          handleUpdateStatus(
-                            e.target.value as "SCHEDULED" | "LIVE" | "COMPLETED"
-                          )
-                        }
-                        className="rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold outline-none dark:border-slate-700 dark:bg-slate-900"
-                      >
-                        <option value="SCHEDULED">Terjadwal</option>
-                        <option value="LIVE">Berlangsung (LIVE)</option>
-                        <option value="COMPLETED">Selesai</option>
-                      </select>
-                      <button
-                        onClick={handleDeleteMatchday}
-                        className="rounded-xl border border-rose-500/30 p-2 text-rose-500 transition hover:bg-rose-500/10"
-                        title="Hapus Matchday"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
-                    </div>
-                  )}
-                </div>
-
-                {/* Attendance & Quota Tracker */}
-                <div className="mt-5 border-t border-slate-200/80 pt-4 dark:border-slate-800">
-                  <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <UserCheck className="h-4 w-4 text-sky-500" />
-                      <span className="text-sm font-bold">
-                        Pemain Hadir ({activeMatchday.attendances.length})
-                      </span>
-                      <span className="rounded-full bg-sky-500/15 px-2 py-0.5 text-[11px] font-bold text-sky-500">
-                        +{activeMatchday.season.attendancePoints} pt hadir
-                      </span>
-                      <span className="text-xs text-slate-400">
-                        • Maks {activeMatchday.season.targetMatchesPerDay} match poin/pemain
-                      </span>
+                      {activeMatchday.notes && (
+                        <p className="mt-2.5 rounded-lg border border-border/60 bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
+                          {activeMatchday.notes}
+                        </p>
+                      )}
                     </div>
 
                     {isAdmin && (
-                      <button
-                        onClick={openAttendanceModal}
-                        className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-3 py-1.5 text-xs font-bold text-emerald-500 transition hover:bg-emerald-500 hover:text-slate-950"
-                      >
-                        Kelola Check-in
-                      </button>
+                      <div className="flex shrink-0 items-center gap-2">
+                        <Select
+                          value={activeMatchday.status}
+                          onValueChange={(val) =>
+                            handleUpdateStatus(
+                              val as "SCHEDULED" | "LIVE" | "COMPLETED"
+                            )
+                          }
+                        >
+                          <SelectTrigger className="h-8 w-40 text-xs font-bold">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="SCHEDULED" className="text-xs">
+                              Terjadwal
+                            </SelectItem>
+                            <SelectItem value="LIVE" className="text-xs">
+                              Berlangsung (LIVE)
+                            </SelectItem>
+                            <SelectItem value="COMPLETED" className="text-xs">
+                              Selesai
+                            </SelectItem>
+                          </SelectContent>
+                        </Select>
+
+                        <Button
+                          variant="outline"
+                          size="icon"
+                          className="h-8 w-8 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                          onClick={() => setConfirmDeleteMd(true)}
+                          title="Hapus Matchday"
+                          aria-label="Hapus Matchday"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </div>
                     )}
                   </div>
 
-                  {activeMatchday.attendances.length === 0 ? (
-                    <p className="text-xs text-slate-500">
-                      Belum ada pemain check-in pada sesi ini.
-                    </p>
-                  ) : (
-                    <div className="flex flex-wrap gap-2">
-                      {activeMatchday.attendances.map(({ player }) => {
-                        const count = matchCountByPlayer.get(player.id) ?? 0;
-                        const target = activeMatchday.season.targetMatchesPerDay;
-                        const quotaStyle =
-                          count === target
-                            ? "bg-emerald-500/15 text-emerald-500 border-emerald-500/30"
-                            : count > target
-                            ? "bg-amber-500/15 text-amber-500 border-amber-500/30"
-                            : "bg-slate-200/80 text-slate-600 border-slate-300 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700";
+                  {/* Attendance & Quota Tracker */}
+                  <div className="border-t border-border pt-4">
+                    <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <UserCheck className="h-4 w-4 text-primary" />
+                        <span className="text-sm font-bold">
+                          Pemain Hadir ({activeMatchday.attendances.length})
+                        </span>
+                        <Badge variant="secondary" className="text-[11px]">
+                          +{activeMatchday.season.attendancePoints} pt hadir
+                        </Badge>
+                        <span className="text-xs text-muted-foreground">
+                          • Maks {activeMatchday.season.targetMatchesPerDay} laga
+                          poin/pemain
+                        </span>
+                      </div>
 
-                        return (
-                          <div
-                            key={player.id}
-                            className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white py-1 pl-1.5 pr-2.5 text-xs font-semibold dark:border-slate-800 dark:bg-slate-900/70"
-                          >
-                            <PlayerAvatar
-                              name={player.name}
-                              color={player.avatarColor}
-                              size="xs"
-                            />
-                            <span>{player.nickname}</span>
-                            <span
-                              className={`rounded-full border px-1.5 py-0.5 font-mono text-[10px] font-bold ${quotaStyle}`}
-                              title={
-                                count > target
-                                  ? "Melebihi jatah normal (match tambahan)"
-                                  : `Main ${count} dari target ${target} match`
-                              }
-                            >
-                              {count}/{target}
-                            </span>
-                          </div>
-                        );
-                      })}
+                      {isAdmin && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={openAttendanceModal}
+                          className="h-8 text-xs font-bold"
+                        >
+                          Kelola Check-in
+                        </Button>
+                      )}
                     </div>
-                  )}
-                </div>
-              </div>
+
+                    {activeMatchday.attendances.length === 0 ? (
+                      <p className="text-xs text-muted-foreground">
+                        Belum ada pemain check-in pada sesi ini.
+                      </p>
+                    ) : (
+                      <div className="flex flex-wrap gap-2">
+                        {activeMatchday.attendances.map(({ player }) => {
+                          const count = matchCountByPlayer.get(player.id) ?? 0;
+                          const target =
+                            activeMatchday.season.targetMatchesPerDay;
+                          const quotaStyle =
+                            count === target
+                              ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                              : count > target
+                              ? "border-amber-500/40 bg-amber-500/15 text-amber-700 dark:text-amber-300"
+                              : "border-border bg-muted text-muted-foreground";
+
+                          return (
+                            <Tooltip key={player.id}>
+                              <TooltipTrigger asChild>
+                                <div className="inline-flex items-center gap-2 rounded-full border border-border bg-background py-1 pl-1 pr-2.5 text-xs font-semibold">
+                                  <PlayerAvatar
+                                    name={player.name}
+                                    seed={player.avatarSeed}
+                                    avatarStyle={player.avatarStyle}
+                                    size="xs"
+                                  />
+                                  <span>{player.name}</span>
+                                  <span
+                                    className={cn(
+                                      "rounded-full border px-1.5 py-0.5 font-mono text-[10px] font-bold",
+                                      quotaStyle
+                                    )}
+                                  >
+                                    {count}/{target}
+                                  </span>
+                                </div>
+                              </TooltipTrigger>
+                              <TooltipContent className="text-xs">
+                                {count > target
+                                  ? `${count} pertandingan (melebihi kuota poin harian ${target})`
+                                  : `Bermain ${count} dari kuota ${target} laga resmi`}
+                              </TooltipContent>
+                            </Tooltip>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                </CardContent>
+              </Card>
 
               {/* Matches Section */}
-              <div className="space-y-4">
+              <div className="space-y-3.5">
                 <div className="flex items-center justify-between">
                   <h3 className="font-display text-lg font-extrabold">
                     Daftar Pertandingan ({activeMatchday.matches.length})
                   </h3>
 
                   {isAdmin && (
-                    <button
+                    <Button
+                      size="sm"
                       onClick={openNewMatchModal}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500 px-3.5 py-2 text-xs font-extrabold text-slate-950 transition hover:bg-emerald-400"
+                      className="font-bold"
                     >
-                      <Plus className="h-4 w-4" />
+                      <Plus className="mr-1.5 h-4 w-4" />
                       Tambah Pertandingan
-                    </button>
+                    </Button>
                   )}
                 </div>
 
                 {activeMatchday.matches.length === 0 ? (
-                  <div className="surface-card rounded-2xl p-8 text-center text-sm text-slate-500">
+                  <Card className="py-10 text-center text-sm text-muted-foreground">
                     Belum ada pertandingan pada sesi ini.
-                  </div>
+                  </Card>
                 ) : (
-                  <div className="grid gap-4 md:grid-cols-2">
+                  <div className="grid gap-3.5 md:grid-cols-2">
                     {activeMatchday.matches.map((m) => (
                       <MatchCard
                         key={m.id}
@@ -739,20 +848,25 @@ function MatchdaysContent() {
                         actions={
                           isAdmin ? (
                             <>
-                              <button
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                className="h-7 px-2.5 text-xs font-semibold"
                                 onClick={() => openEditMatchModal(m)}
-                                className="inline-flex items-center gap-1 rounded-lg border border-slate-300 px-2.5 py-1 text-xs font-semibold transition hover:border-emerald-500 hover:text-emerald-500 dark:border-slate-700"
                               >
-                                <Edit3 className="h-3 w-3" />
+                                <Edit3 className="mr-1 h-3 w-3" />
                                 Skor / Edit
-                              </button>
-                              <button
-                                onClick={() => handleDeleteMatch(m.id)}
-                                className="rounded-lg border border-rose-500/30 p-1.5 text-rose-500 transition hover:bg-rose-500/10"
-                                title="Hapus"
+                              </Button>
+                              <Button
+                                variant="outline"
+                                size="icon"
+                                className="h-7 w-7 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                                onClick={() => setPendingDeleteMatchId(m.id)}
+                                title="Hapus Pertandingan"
+                                aria-label="Hapus Pertandingan"
                               >
                                 <Trash2 className="h-3.5 w-3.5" />
-                              </button>
+                              </Button>
                             </>
                           ) : undefined
                         }
@@ -766,443 +880,508 @@ function MatchdaysContent() {
         </div>
       )}
 
-      {/* Modal: Create Matchday */}
-      {createMdOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
-          <div className="surface-card relative w-full max-w-md rounded-2xl p-6 shadow-2xl">
-            <button
-              onClick={() => setCreateMdOpen(false)}
-              className="absolute right-4 top-4 text-slate-400 hover:text-white"
-            >
-              <X className="h-5 w-5" />
-            </button>
-            <h2 className="font-display text-lg font-extrabold">
-              Buat Matchday Rabu Baru
-            </h2>
-            <form onSubmit={handleCreateMatchday} className="mt-4 space-y-4">
-              <div>
-                <label className="mb-1 block text-xs font-bold text-slate-500">
-                  Judul Matchday
-                </label>
-                <input
-                  value={mdTitle}
-                  onChange={(e) => setMdTitle(e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900"
+      {/* Dialog: Create Matchday */}
+      <Dialog open={createMdOpen} onOpenChange={setCreateMdOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="font-display text-lg font-extrabold">
+              Buat Matchday Baru
+            </DialogTitle>
+            <DialogDescription className="text-xs">
+              Tambahkan sesi pertandingan baru ke musim berjalan.
+            </DialogDescription>
+          </DialogHeader>
+
+          <form onSubmit={handleCreateMatchday} className="space-y-4">
+            <div className="space-y-1.5">
+              <Label htmlFor="md-title">Judul Matchday</Label>
+              <Input
+                id="md-title"
+                value={mdTitle}
+                onChange={(e) => setMdTitle(e.target.value)}
+                required
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label htmlFor="md-date">Tanggal</Label>
+                <Input
+                  id="md-date"
+                  type="date"
+                  value={mdDate}
+                  onChange={(e) => setMdDate(e.target.value)}
                   required
                 />
               </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="mb-1 block text-xs font-bold text-slate-500">
-                    Tanggal (Rabu)
-                  </label>
-                  <input
-                    type="date"
-                    value={mdDate}
-                    onChange={(e) => setMdDate(e.target.value)}
-                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900"
+              <div className="space-y-1.5">
+                <Label>Status Awal</Label>
+                <Select
+                  value={mdStatus}
+                  onValueChange={(val) =>
+                    setMdStatus(val as "SCHEDULED" | "LIVE" | "COMPLETED")
+                  }
+                >
+                  <SelectTrigger className="w-full text-xs font-semibold">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="LIVE">Berlangsung (LIVE)</SelectItem>
+                    <SelectItem value="SCHEDULED">Terjadwal</SelectItem>
+                    <SelectItem value="COMPLETED">Selesai</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="md-venue">Lokasi / GOR</Label>
+              <Input
+                id="md-venue"
+                value={mdVenue}
+                onChange={(e) => setMdVenue(e.target.value)}
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="md-notes">Catatan (Opsional)</Label>
+              <Textarea
+                id="md-notes"
+                rows={2}
+                value={mdNotes}
+                onChange={(e) => setMdNotes(e.target.value)}
+                placeholder="Contoh: Lapangan 1 & 2 pukul 19.00"
+              />
+            </div>
+
+            {formError && (
+              <p className="text-xs font-semibold text-destructive">
+                {formError}
+              </p>
+            )}
+
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setCreateMdOpen(false)}
+              >
+                Batal
+              </Button>
+              <Button type="submit" disabled={saving} className="font-bold">
+                {saving ? "Menyimpan..." : "Buat Matchday"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Dialog: Check-in Attendance */}
+      <Dialog open={attendanceModalOpen} onOpenChange={setAttendanceModalOpen}>
+        <DialogContent className="flex max-h-[85vh] flex-col sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="font-display text-lg font-extrabold">
+              Check-in Kehadiran (
+              +{activeMatchday?.season.attendancePoints ?? 1} Poin)
+            </DialogTitle>
+            <DialogDescription className="text-xs">
+              Pilih pemain yang hadir pada {activeMatchday?.title}.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="grid flex-1 grid-cols-1 gap-2 overflow-y-auto py-2 pr-1 sm:grid-cols-2">
+            {players
+              .filter((p) => p.isActive || checkedPlayerIds.includes(p.id))
+              .map((p) => {
+                const checked = checkedPlayerIds.includes(p.id);
+                return (
+                  <button
+                    type="button"
+                    key={p.id}
+                    onClick={() =>
+                      setCheckedPlayerIds((prev) =>
+                        prev.includes(p.id)
+                          ? prev.filter((id) => id !== p.id)
+                          : [...prev, p.id]
+                      )
+                    }
+                    className={cn(
+                      "flex items-center justify-between gap-2 rounded-lg border px-3 py-2.5 text-left transition",
+                      checked
+                        ? "border-primary bg-primary/8"
+                        : "border-border hover:bg-muted/50"
+                    )}
+                  >
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <PlayerAvatar
+                        name={p.name}
+                        seed={p.avatarSeed}
+                        avatarStyle={p.avatarStyle}
+                        size="xs"
+                      />
+                      <span className="truncate text-xs font-bold">
+                        {p.name}
+                      </span>
+                    </div>
+                    <span
+                      className={cn(
+                        "flex h-5 w-5 shrink-0 items-center justify-center rounded border",
+                        checked
+                          ? "border-primary bg-primary text-primary-foreground"
+                          : "border-input"
+                      )}
+                    >
+                      {checked && <Check className="h-3.5 w-3.5 stroke-[3]" />}
+                    </span>
+                  </button>
+                );
+              })}
+          </div>
+
+          <DialogFooter className="flex items-center justify-between border-t border-border pt-3 sm:justify-between">
+            <span className="text-xs font-bold text-primary">
+              {checkedPlayerIds.length} pemain dipilih
+            </span>
+            <div className="flex gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setAttendanceModalOpen(false)}
+              >
+                Batal
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                onClick={saveAttendance}
+                disabled={saving}
+                className="font-bold"
+              >
+                {saving ? "Menyimpan..." : "Simpan Kehadiran"}
+              </Button>
+            </div>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Dialog: Create / Edit Match */}
+      <Dialog open={matchModalOpen} onOpenChange={setMatchModalOpen}>
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
+          <DialogHeader>
+            <div className="flex flex-wrap items-center justify-between gap-2 pr-6">
+              <DialogTitle className="font-display text-lg font-extrabold">
+                {editingMatch
+                  ? "Edit Pertandingan & Skor"
+                  : "Tambah Pertandingan Ganda"}
+              </DialogTitle>
+              {!editingMatch && (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={handleQuickShuffle}
+                  className="h-8 text-xs font-bold"
+                >
+                  <Shuffle className="mr-1.5 h-3.5 w-3.5" />
+                  Acak Pasangan Adil
+                </Button>
+              )}
+            </div>
+            <DialogDescription className="text-xs">
+              Pilih 4 pemain berbeda untuk pasangan Tim A dan Tim B.
+            </DialogDescription>
+          </DialogHeader>
+
+          <form onSubmit={handleSaveMatch} className="space-y-4">
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label htmlFor="match-court">Lapangan</Label>
+                <Input
+                  id="match-court"
+                  value={court}
+                  onChange={(e) => setCourt(e.target.value)}
+                  placeholder="Lapangan 1"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label>Format Skor</Label>
+                <Select
+                  value={scoringFormat}
+                  onValueChange={(val) =>
+                    setScoringFormat(
+                      val as "TWO_SET_21" | "ONE_SET_30" | "BO3_21"
+                    )
+                  }
+                >
+                  <SelectTrigger className="w-full text-xs font-semibold">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="TWO_SET_21">
+                      2 Set × 21 Poin (Default)
+                    </SelectItem>
+                    <SelectItem value="ONE_SET_30">1 Set × 30 Poin</SelectItem>
+                    <SelectItem value="BO3_21">
+                      Best of 3 × 21 Poin (BWF)
+                    </SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
+            {/* Teams Picker */}
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-2 rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-3.5">
+                <div className="text-xs font-extrabold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
+                  Tim A
+                </div>
+                {[
+                  { val: a1, set: setA1, label: "Pemain A1" },
+                  { val: a2, set: setA2, label: "Pemain A2" },
+                ].map((slot) => (
+                  <Select
+                    key={slot.label}
+                    value={slot.val}
+                    onValueChange={slot.set}
+                  >
+                    <SelectTrigger className="w-full bg-card text-xs font-semibold">
+                      <SelectValue placeholder={`Pilih ${slot.label}`} />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {availablePlayers.map((p) => {
+                        const cnt = matchCountByPlayer.get(p.id) ?? 0;
+                        return (
+                          <SelectItem key={p.id} value={p.id} className="text-xs">
+                            {p.name} ({cnt}/
+                            {activeMatchday?.season.targetMatchesPerDay ?? 2}{" "}
+                            laga)
+                          </SelectItem>
+                        );
+                      })}
+                    </SelectContent>
+                  </Select>
+                ))}
+              </div>
+
+              <div className="space-y-2 rounded-xl border border-sky-500/30 bg-sky-500/5 p-3.5">
+                <div className="text-xs font-extrabold uppercase tracking-wider text-sky-700 dark:text-sky-400">
+                  Tim B
+                </div>
+                {[
+                  { val: b1, set: setB1, label: "Pemain B1" },
+                  { val: b2, set: setB2, label: "Pemain B2" },
+                ].map((slot) => (
+                  <Select
+                    key={slot.label}
+                    value={slot.val}
+                    onValueChange={slot.set}
+                  >
+                    <SelectTrigger className="w-full bg-card text-xs font-semibold">
+                      <SelectValue placeholder={`Pilih ${slot.label}`} />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {availablePlayers.map((p) => {
+                        const cnt = matchCountByPlayer.get(p.id) ?? 0;
+                        return (
+                          <SelectItem key={p.id} value={p.id} className="text-xs">
+                            {p.name} ({cnt}/
+                            {activeMatchday?.season.targetMatchesPerDay ?? 2}{" "}
+                            laga)
+                          </SelectItem>
+                        );
+                      })}
+                    </SelectContent>
+                  </Select>
+                ))}
+              </div>
+            </div>
+
+            {/* Official & Direct Score Toggles */}
+            <div className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-border bg-muted/40 px-3.5 py-2.5 text-xs">
+              <label className="flex cursor-pointer items-center gap-2 font-semibold">
+                <Switch
+                  checked={isOfficial}
+                  onCheckedChange={setIsOfficial}
+                />
+                <span>Laga Resmi (masuk poin klasemen)</span>
+              </label>
+
+              <label className="flex cursor-pointer items-center gap-2 font-bold text-primary">
+                <Switch
+                  checked={includeScores}
+                  onCheckedChange={setIncludeScores}
+                />
+                <span>Input Skor Langsung</span>
+              </label>
+            </div>
+
+            {includeScores && (
+              <div className="space-y-3 rounded-xl border border-border p-4">
+                <div className="grid grid-cols-3 items-center gap-2 text-center text-xs font-bold">
+                  <span className="text-left text-muted-foreground">Set</span>
+                  <span className="text-emerald-700 dark:text-emerald-400">
+                    Skor Tim A
+                  </span>
+                  <span className="text-sky-700 dark:text-sky-400">
+                    Skor Tim B
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-3 items-center gap-2">
+                  <span className="text-xs font-bold">Set 1</span>
+                  <Input
+                    type="number"
+                    min={0}
+                    max={40}
+                    value={set1A}
+                    onChange={(e) => setSet1A(e.target.value)}
+                    className="text-center font-mono text-base font-extrabold"
+                    required
+                  />
+                  <Input
+                    type="number"
+                    min={0}
+                    max={40}
+                    value={set1B}
+                    onChange={(e) => setSet1B(e.target.value)}
+                    className="text-center font-mono text-base font-extrabold"
                     required
                   />
                 </div>
-                <div>
-                  <label className="mb-1 block text-xs font-bold text-slate-500">
-                    Status Awal
-                  </label>
-                  <select
-                    value={mdStatus}
-                    onChange={(e) =>
-                      setMdStatus(e.target.value as "SCHEDULED" | "LIVE" | "COMPLETED")
-                    }
-                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900"
-                  >
-                    <option value="LIVE">Berlangsung (LIVE)</option>
-                    <option value="SCHEDULED">Terjadwal</option>
-                    <option value="COMPLETED">Selesai</option>
-                  </select>
-                </div>
-              </div>
-              <div>
-                <label className="mb-1 block text-xs font-bold text-slate-500">
-                  Lokasi / GOR
-                </label>
-                <input
-                  value={mdVenue}
-                  onChange={(e) => setMdVenue(e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900"
-                />
-              </div>
-              <div>
-                <label className="mb-1 block text-xs font-bold text-slate-500">
-                  Catatan (Opsional)
-                </label>
-                <textarea
-                  value={mdNotes}
-                  onChange={(e) => setMdNotes(e.target.value)}
-                  rows={2}
-                  className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900"
-                  placeholder="Contoh: Bawa shuttlecock ekstra, lapangan 1 & 2 jam 19.00"
-                />
-              </div>
-              {formError && (
-                <div className="text-xs font-semibold text-rose-500">{formError}</div>
-              )}
-              <button
-                type="submit"
-                disabled={saving}
-                className="w-full rounded-xl bg-emerald-500 py-2.5 text-sm font-extrabold text-slate-950 hover:bg-emerald-400 disabled:opacity-50"
-              >
-                {saving ? "Menyimpan..." : "Buat Matchday"}
-              </button>
-            </form>
-          </div>
-        </div>
-      )}
 
-      {/* Modal: Check-in Attendance */}
-      {attendanceModalOpen && activeMatchday && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
-          <div className="surface-card relative flex max-h-[85vh] w-full max-w-lg flex-col rounded-2xl p-6 shadow-2xl">
-            <button
-              onClick={() => setAttendanceModalOpen(false)}
-              className="absolute right-4 top-4 text-slate-400 hover:text-white"
-            >
-              <X className="h-5 w-5" />
-            </button>
-            <h2 className="font-display text-lg font-extrabold">
-              Check-in Kehadiran (+{activeMatchday.season.attendancePoints} Poin)
-            </h2>
-            <p className="mt-1 text-xs text-slate-500">
-              Centang pemain yang hadir pada {activeMatchday.title}.
-            </p>
-
-            <div className="mt-4 grid flex-1 grid-cols-1 gap-2 overflow-y-auto pr-1 sm:grid-cols-2">
-              {players
-                .filter((p) => p.isActive || checkedPlayerIds.includes(p.id))
-                .map((p) => {
-                  const checked = checkedPlayerIds.includes(p.id);
-                  return (
-                    <button
-                      type="button"
-                      key={p.id}
-                      onClick={() =>
-                        setCheckedPlayerIds((prev) =>
-                          prev.includes(p.id)
-                            ? prev.filter((id) => id !== p.id)
-                            : [...prev, p.id]
-                        )
-                      }
-                      className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2.5 text-left transition ${
-                        checked
-                          ? "border-emerald-500 bg-emerald-500/15"
-                          : "border-slate-200 hover:border-slate-400 dark:border-slate-800"
-                      }`}
-                    >
-                      <div className="flex items-center gap-2.5">
-                        <PlayerAvatar
-                          name={p.name}
-                          color={p.avatarColor}
-                          size="xs"
-                        />
-                        <div>
-                          <div className="text-xs font-bold">{p.name}</div>
-                          <div className="text-[10px] text-slate-500">
-                            {p.department}
-                          </div>
-                        </div>
-                      </div>
-                      <span
-                        className={`flex h-5 w-5 items-center justify-center rounded-md border ${
-                          checked
-                            ? "border-emerald-500 bg-emerald-500 text-slate-950"
-                            : "border-slate-400"
-                        }`}
-                      >
-                        {checked && <Check className="h-3.5 w-3.5 stroke-[3]" />}
-                      </span>
-                    </button>
-                  );
-                })}
-            </div>
-
-            <div className="mt-4 flex items-center justify-between gap-3 border-t border-slate-200 pt-4 dark:border-slate-800">
-              <span className="text-xs font-bold text-emerald-500">
-                {checkedPlayerIds.length} pemain dipilih
-              </span>
-              <button
-                onClick={saveAttendance}
-                disabled={saving}
-                className="rounded-xl bg-emerald-500 px-5 py-2 text-sm font-extrabold text-slate-950 hover:bg-emerald-400 disabled:opacity-50"
-              >
-                {saving ? "Menyimpan..." : "Simpan Kehadiran"}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Modal: Create / Edit Match */}
-      {matchModalOpen && activeMatchday && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
-          <div className="surface-card relative max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-2xl p-6 shadow-2xl">
-            <button
-              onClick={() => setMatchModalOpen(false)}
-              className="absolute right-4 top-4 text-slate-400 hover:text-white"
-            >
-              <X className="h-5 w-5" />
-            </button>
-
-            <div className="flex flex-wrap items-center justify-between gap-2 pr-8">
-              <h2 className="font-display text-lg font-extrabold">
-                {editingMatch ? "Edit Pertandingan & Skor" : "Tambah Pertandingan Ganda"}
-              </h2>
-              {!editingMatch && (
-                <button
-                  type="button"
-                  onClick={handleQuickShuffle}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-amber-500/15 px-3 py-1.5 text-xs font-bold text-amber-500 transition hover:bg-amber-500 hover:text-slate-950"
-                >
-                  <Shuffle className="h-3.5 w-3.5" />
-                  Acak Pasangan Adil
-                </button>
-              )}
-            </div>
-
-            <form onSubmit={handleSaveMatch} className="mt-4 space-y-4">
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="mb-1 block text-xs font-bold text-slate-500">
-                    Lapangan
-                  </label>
-                  <input
-                    value={court}
-                    onChange={(e) => setCourt(e.target.value)}
-                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900"
-                    placeholder="Lapangan 1"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-bold text-slate-500">
-                    Format Skor
-                  </label>
-                  <select
-                    value={scoringFormat}
-                    onChange={(e) =>
-                      setScoringFormat(
-                        e.target.value as "TWO_SET_21" | "ONE_SET_30" | "BO3_21"
-                      )
-                    }
-                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900"
-                  >
-                    <option value="TWO_SET_21">2 Set × 21 Poin (Default)</option>
-                    <option value="ONE_SET_30">1 Set × 30 Poin</option>
-                    <option value="BO3_21">Best of 3 × 21 Poin (BWF)</option>
-                  </select>
-                </div>
-              </div>
-
-              {/* Teams Picker */}
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/5 p-3.5">
-                  <div className="mb-2 text-xs font-extrabold uppercase tracking-wider text-emerald-500">
-                    Tim A
-                  </div>
-                  <div className="space-y-2">
-                    {[
-                      { val: a1, set: setA1, label: "Pemain A1" },
-                      { val: a2, set: setA2, label: "Pemain A2" },
-                    ].map((slot) => (
-                      <select
-                        key={slot.label}
-                        value={slot.val}
-                        onChange={(e) => slot.set(e.target.value)}
-                        className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold dark:border-slate-700 dark:bg-slate-900"
-                        required
-                      >
-                        <option value="">-- Pilih {slot.label} --</option>
-                        {availablePlayers.map((p) => {
-                          const cnt = matchCountByPlayer.get(p.id) ?? 0;
-                          return (
-                            <option key={p.id} value={p.id}>
-                              {p.nickname} ({p.department}) — {cnt}/
-                              {activeMatchday.season.targetMatchesPerDay} match
-                            </option>
-                          );
-                        })}
-                      </select>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="rounded-2xl border border-sky-500/30 bg-sky-500/5 p-3.5">
-                  <div className="mb-2 text-xs font-extrabold uppercase tracking-wider text-sky-500">
-                    Tim B
-                  </div>
-                  <div className="space-y-2">
-                    {[
-                      { val: b1, set: setB1, label: "Pemain B1" },
-                      { val: b2, set: setB2, label: "Pemain B2" },
-                    ].map((slot) => (
-                      <select
-                        key={slot.label}
-                        value={slot.val}
-                        onChange={(e) => slot.set(e.target.value)}
-                        className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold dark:border-slate-700 dark:bg-slate-900"
-                        required
-                      >
-                        <option value="">-- Pilih {slot.label} --</option>
-                        {availablePlayers.map((p) => {
-                          const cnt = matchCountByPlayer.get(p.id) ?? 0;
-                          return (
-                            <option key={p.id} value={p.id}>
-                              {p.nickname} ({p.department}) — {cnt}/
-                              {activeMatchday.season.targetMatchesPerDay} match
-                            </option>
-                          );
-                        })}
-                      </select>
-                    ))}
-                  </div>
-                </div>
-              </div>
-
-              {/* Official toggle & Score entry toggle */}
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-100/80 px-3.5 py-2.5 text-xs dark:bg-slate-900/70">
-                <label className="flex cursor-pointer items-center gap-2 font-bold">
-                  <input
-                    type="checkbox"
-                    checked={isOfficial}
-                    onChange={(e) => setIsOfficial(e.target.checked)}
-                    className="h-4 w-4 accent-emerald-500"
-                  />
-                  Hitung ke Klasemen Resmi (uncheck jika Exhibition)
-                </label>
-
-                <label className="flex cursor-pointer items-center gap-2 font-bold text-emerald-500">
-                  <input
-                    type="checkbox"
-                    checked={includeScores}
-                    onChange={(e) => setIncludeScores(e.target.checked)}
-                    className="h-4 w-4 accent-emerald-500"
-                  />
-                  Input Skor Langsung
-                </label>
-              </div>
-
-              {includeScores && (
-                <div className="space-y-3 rounded-2xl border border-slate-200 p-4 dark:border-slate-800">
-                  <div className="grid grid-cols-3 items-center gap-2 text-center text-xs font-bold">
-                    <span className="text-left text-slate-500">Set</span>
-                    <span className="text-emerald-500">Skor Tim A</span>
-                    <span className="text-sky-500">Skor Tim B</span>
-                  </div>
-
-                  {/* Set 1 */}
+                {scoringFormat !== "ONE_SET_30" && (
                   <div className="grid grid-cols-3 items-center gap-2">
-                    <span className="text-xs font-bold">Set 1</span>
-                    <input
+                    <span className="text-xs font-bold">Set 2</span>
+                    <Input
                       type="number"
                       min={0}
                       max={40}
-                      value={set1A}
-                      onChange={(e) => setSet1A(e.target.value)}
-                      className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-center font-mono text-base font-extrabold dark:border-slate-700 dark:bg-slate-900"
+                      value={set2A}
+                      onChange={(e) => setSet2A(e.target.value)}
+                      className="text-center font-mono text-base font-extrabold"
                       required
                     />
-                    <input
+                    <Input
                       type="number"
                       min={0}
                       max={40}
-                      value={set1B}
-                      onChange={(e) => setSet1B(e.target.value)}
-                      className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-center font-mono text-base font-extrabold dark:border-slate-700 dark:bg-slate-900"
+                      value={set2B}
+                      onChange={(e) => setSet2B(e.target.value)}
+                      className="text-center font-mono text-base font-extrabold"
                       required
                     />
                   </div>
+                )}
 
-                  {/* Set 2 */}
-                  {scoringFormat !== "ONE_SET_30" && (
-                    <div className="grid grid-cols-3 items-center gap-2">
-                      <span className="text-xs font-bold">Set 2</span>
-                      <input
-                        type="number"
-                        min={0}
-                        max={40}
-                        value={set2A}
-                        onChange={(e) => setSet2A(e.target.value)}
-                        className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-center font-mono text-base font-extrabold dark:border-slate-700 dark:bg-slate-900"
-                        required
-                      />
-                      <input
-                        type="number"
-                        min={0}
-                        max={40}
-                        value={set2B}
-                        onChange={(e) => setSet2B(e.target.value)}
-                        className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-center font-mono text-base font-extrabold dark:border-slate-700 dark:bg-slate-900"
-                        required
-                      />
-                    </div>
-                  )}
+                {scoringFormat === "BO3_21" && (
+                  <div className="grid grid-cols-3 items-center gap-2">
+                    <span className="text-xs font-bold">Set 3 (Rubber)</span>
+                    <Input
+                      type="number"
+                      min={0}
+                      max={40}
+                      value={set3A}
+                      onChange={(e) => setSet3A(e.target.value)}
+                      placeholder="-"
+                      className="text-center font-mono text-base font-extrabold"
+                    />
+                    <Input
+                      type="number"
+                      min={0}
+                      max={40}
+                      value={set3B}
+                      onChange={(e) => setSet3B(e.target.value)}
+                      placeholder="-"
+                      className="text-center font-mono text-base font-extrabold"
+                    />
+                  </div>
+                )}
+              </div>
+            )}
 
-                  {/* Set 3 (Bo3 only) */}
-                  {scoringFormat === "BO3_21" && (
-                    <div className="grid grid-cols-3 items-center gap-2">
-                      <span className="text-xs font-bold">Set 3 (Rubber)</span>
-                      <input
-                        type="number"
-                        min={0}
-                        max={40}
-                        value={set3A}
-                        onChange={(e) => setSet3A(e.target.value)}
-                        placeholder="-"
-                        className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-center font-mono text-base font-extrabold dark:border-slate-700 dark:bg-slate-900"
-                      />
-                      <input
-                        type="number"
-                        min={0}
-                        max={40}
-                        value={set3B}
-                        onChange={(e) => setSet3B(e.target.value)}
-                        placeholder="-"
-                        className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-center font-mono text-base font-extrabold dark:border-slate-700 dark:bg-slate-900"
-                      />
-                    </div>
-                  )}
-                </div>
-              )}
+            {formError && (
+              <div className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs font-semibold text-destructive">
+                {formError}
+              </div>
+            )}
 
-              {formError && (
-                <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs font-semibold text-rose-500">
-                  {formError}
-                </div>
-              )}
-
-              <button
-                type="submit"
-                disabled={saving}
-                className="w-full rounded-xl bg-emerald-500 py-2.5 text-sm font-extrabold text-slate-950 hover:bg-emerald-400 disabled:opacity-50"
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setMatchModalOpen(false)}
               >
+                Batal
+              </Button>
+              <Button type="submit" disabled={saving} className="font-bold">
                 {saving
                   ? "Menyimpan..."
                   : includeScores
                   ? "Simpan Hasil Pertandingan"
-                  : "Jadwalkan (Siap di Live Scoreboard)"}
-              </button>
-            </form>
-          </div>
-        </div>
-      )}
+                  : "Jadwalkan ke Scoreboard"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* AlertDialog: Confirm Delete Matchday */}
+      <AlertDialog open={confirmDeleteMd} onOpenChange={setConfirmDeleteMd}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Hapus Matchday Ini?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Tindakan ini akan menghapus{" "}
+              <strong>{activeMatchday?.title}</strong> beserta seluruh data
+              kehadiran dan pertandingan di dalamnya secara permanen.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Batal</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={executeDeleteMatchday}
+              className="bg-destructive text-white hover:bg-destructive/90"
+            >
+              Ya, Hapus Matchday
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* AlertDialog: Confirm Delete Match */}
+      <AlertDialog
+        open={Boolean(pendingDeleteMatchId)}
+        onOpenChange={(open) => {
+          if (!open) setPendingDeleteMatchId(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Hapus Pertandingan?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Pertandingan ini akan dihapus dari sesi matchday dan perhitungan
+              klasemen.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Batal</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={executeDeleteMatch}
+              className="bg-destructive text-white hover:bg-destructive/90"
+            >
+              Hapus Pertandingan
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
 
 export default function MatchdaysPage() {
   return (
-    <Suspense
-      fallback={
-        <div className="h-96 animate-pulse rounded-3xl bg-slate-200/70 dark:bg-slate-800/50" />
-      }
-    >
+    <Suspense fallback={<Skeleton className="h-96 w-full rounded-xl" />}>
       <MatchdaysContent />
     </Suspense>
   );

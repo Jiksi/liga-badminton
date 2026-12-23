@@ -1,4 +1,5 @@
 import type { Attendance, Match, Matchday, Player, Season } from "@prisma/client";
+import type { AwardId, PlayerAwardBadge } from "./awards";
 
 export type MatchWithRelations = Match & {
   teamAPlayer1: Player;
@@ -38,6 +39,7 @@ export interface PlayerStanding {
   longestUnbeatenStreak: number;
   biggestWinMargin: number;
   badges: string[];
+  awardBadges: PlayerAwardBadge[];
 }
 
 export interface PairChemistry {
@@ -57,11 +59,10 @@ export interface PairChemistry {
 }
 
 export interface SeasonAward {
-  id: string;
+  id: AwardId;
   title: string;
   subtitle: string;
   metric: string;
-  accent: "gold" | "emerald" | "sky" | "amber" | "violet" | "rose";
   players: Player[];
 }
 
@@ -301,6 +302,7 @@ export function computeStandings(
       longestUnbeatenStreak: s.maxUnbeaten,
       biggestWinMargin: s.biggestWinMargin,
       badges: [],
+      awardBadges: [],
     });
   }
 
@@ -318,21 +320,69 @@ export function computeStandings(
     r.rank = idx + 1;
   });
 
-  // Assign contextual badges
+  // Compute top duo so both duo members also receive the Duet Maut badge icon
+  const pairs = computePartnerChemistry(
+    players,
+    matches,
+    season.winPoints,
+    season.drawPoints,
+    season.lossPoints
+  );
+  const qualifiedPairs = pairs.filter((p) => p.played >= 2);
+  const topPair = qualifiedPairs[0] ?? pairs[0];
+  const topDuoIds =
+    topPair && topPair.wins > 0
+      ? new Set([topPair.player1.id, topPair.player2.id])
+      : new Set<string>();
+
   const maxAtt = Math.max(0, ...rows.map((r) => r.attendances));
   const maxWinStreak = Math.max(0, ...rows.map((r) => r.longestWinStreak));
   const maxPointDiff = Math.max(0, ...rows.map((r) => r.pointDiff));
   const maxDraws = Math.max(0, ...rows.map((r) => r.draws));
 
   for (const r of rows) {
-    if (r.rank === 1 && r.totalPoints > 0) r.badges.push("MVP Pemuncak");
-    if (maxAtt > 0 && r.attendances === maxAtt) r.badges.push("Paling Rajin");
-    if (maxWinStreak >= 2 && r.longestWinStreak === maxWinStreak)
-      r.badges.push("On Fire");
-    if (maxPointDiff > 0 && r.pointDiff === maxPointDiff)
-      r.badges.push("Mesin Poin");
-    if (maxDraws >= 2 && r.draws === maxDraws) r.badges.push("Spesialis Seri");
-    if (r.played >= 3 && r.losses === 0) r.badges.push("Tak Terkalahkan");
+    const pushAward = (id: AwardId, label: string, metric: string) => {
+      r.badges.push(label);
+      r.awardBadges.push({ id, label, metric });
+    };
+
+    if (r.rank === 1 && r.totalPoints > 0) {
+      pushAward("mvp", "MVP Pemuncak", `${r.totalPoints} poin klasemen`);
+    }
+    if (maxAtt > 0 && r.attendances === maxAtt) {
+      pushAward("attendance", "Paling Rajin", `${r.attendances}× hadir sesi`);
+    }
+    if (maxWinStreak >= 2 && r.longestWinStreak === maxWinStreak) {
+      pushAward(
+        "streak",
+        "On Fire",
+        `${r.longestWinStreak}× menang beruntun`
+      );
+    }
+    if (maxPointDiff > 0 && r.pointDiff === maxPointDiff) {
+      pushAward("point-machine", "Mesin Poin", `Selisih +${r.pointDiff} skor`);
+    }
+    if (topDuoIds.has(r.player.id) && topPair) {
+      const partnerName =
+        topPair.player1.id === r.player.id
+          ? topPair.player2.name
+          : topPair.player1.name;
+      pushAward(
+        "best-duo",
+        "Duet Maut",
+        `Bersama ${partnerName} (${topPair.winRate}% WR)`
+      );
+    }
+    if (r.played >= 3 && r.losses === 0) {
+      pushAward(
+        "unbeaten",
+        "Tak Terkalahkan",
+        `${r.played} laga tanpa kekalahan`
+      );
+    }
+    if (maxDraws >= 2 && r.draws === maxDraws) {
+      pushAward("draw-specialist", "Spesialis Seri", `${r.draws}× imbang 1-1`);
+    }
   }
 
   return rows;
@@ -466,24 +516,22 @@ export function computeSeasonAwards(
       title: "MVP Pemuncak Musim",
       subtitle: "Total poin tertinggi (kehadiran + pertandingan)",
       metric: `${mvp.totalPoints} Poin`,
-      accent: "gold",
       players: [mvp.player],
     });
   }
 
-  // 2. Raja/Ratu Kehadiran
+  // 2. Paling Rajin Hadir
   const maxAtt = Math.max(...active.map((s) => s.attendances));
   if (maxAtt > 0) {
     const diligent = active.filter((s) => s.attendances === maxAtt);
     awards.push({
       id: "attendance",
-      title: "Paling Rajin Rabu",
+      title: "Paling Rajin Hadir",
       subtitle:
         totalCompletedMatchdays > 0
           ? `Hadir ${maxAtt} dari ${totalCompletedMatchdays} sesi`
           : `Total ${maxAtt} kehadiran`,
       metric: `${maxAtt}× Hadir`,
-      accent: "emerald",
       players: diligent.slice(0, 3).map((d) => d.player),
     });
   }
@@ -497,7 +545,6 @@ export function computeSeasonAwards(
       title: "Win Streak Terpanjang",
       subtitle: "Kemenangan 2-0 beruntun terbanyak",
       metric: `${maxStreak}× Beruntun`,
-      accent: "amber",
       players: streakers.slice(0, 2).map((d) => d.player),
     });
   }
@@ -510,7 +557,6 @@ export function computeSeasonAwards(
       title: "Mesin Poin",
       subtitle: "Selisih skor bersih paling dominan",
       metric: `+${bestDiff.pointDiff} Skor`,
-      accent: "sky",
       players: [bestDiff.player],
     });
   }
@@ -524,12 +570,23 @@ export function computeSeasonAwards(
       title: "Duet Maut",
       subtitle: `${topPair.wins}M-${topPair.draws}S-${topPair.losses}K bersama (${topPair.winRate}% WR)`,
       metric: `${topPair.pointDiff >= 0 ? "+" : ""}${topPair.pointDiff} Skor`,
-      accent: "violet",
       players: [topPair.player1, topPair.player2],
     });
   }
 
-  // 6. Spesialis Seri
+  // 6. Tak Terkalahkan
+  const unbeatens = active.filter((s) => s.played >= 3 && s.losses === 0);
+  if (unbeatens.length > 0) {
+    awards.push({
+      id: "unbeaten",
+      title: "Tak Terkalahkan",
+      subtitle: "Belum pernah kalah dalam minimal 3 pertandingan resmi",
+      metric: `${unbeatens[0].played} Laga`,
+      players: unbeatens.slice(0, 3).map((u) => u.player),
+    });
+  }
+
+  // 7. Spesialis Seri
   const maxDraws = Math.max(...active.map((s) => s.draws));
   if (maxDraws >= 2) {
     const drawKings = active.filter((s) => s.draws === maxDraws);
@@ -538,7 +595,6 @@ export function computeSeasonAwards(
       title: "Spesialis Imbang 1-1",
       subtitle: "Jago bikin laga selalu sengit sampai set kedua",
       metric: `${maxDraws}× Seri`,
-      accent: "rose",
       players: drawKings.slice(0, 2).map((d) => d.player),
     });
   }
@@ -613,7 +669,7 @@ export function computePlayerTrends(
 
     return {
       matchdayId: md.id,
-      label: `Rabu #${idx + 1}`,
+      label: `Sesi #${idx + 1}`,
       date: shortDate,
       attended,
       attendancePts,

@@ -7,7 +7,6 @@ import {
   BarChart3,
   CalendarDays,
   LogOut,
-  MonitorPlay,
   Moon,
   Settings,
   ShieldCheck,
@@ -24,7 +23,6 @@ const NAV_ITEMS = [
   { href: "/", label: "Klasemen", icon: Trophy },
   { href: "/stats", label: "Statistik", icon: BarChart3 },
   { href: "/matchdays", label: "Matchday", icon: CalendarDays },
-  { href: "/scoreboard", label: "Scoreboard", icon: MonitorPlay },
   { href: "/players", label: "Pemain", icon: Users },
 ];
 
@@ -200,12 +198,12 @@ export function Navbar() {
         </div>
       </header>
 
-      {/* Mobile Bottom Nav — spacious 5-column layout */}
+      {/* Mobile Bottom Nav — spacious 4-column layout */}
       <nav
         aria-label="Navigasi Bawah Mobile"
         className="fixed bottom-0 left-0 right-0 z-40 border-t border-border bg-card/95 backdrop-blur-lg lg:hidden"
       >
-        <div className="grid grid-cols-5 px-1 py-1">
+        <div className="grid grid-cols-4 px-1 py-1">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const active = isActive(item.href);

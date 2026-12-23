@@ -26,9 +26,9 @@ const jetbrains = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Liga Badminton — Klasemen, Statistik, Matchday & Live Scoreboard",
+  title: "Liga Badminton — Klasemen, Statistik & Matchday",
   description:
-    "Platform klasemen liga badminton, statistik musim & head-to-head, jadwal matchday, dan live scoreboard digital.",
+    "Platform klasemen liga badminton, statistik musim & head-to-head, serta jadwal dan input skor matchday.",
 };
 
 export default function RootLayout({

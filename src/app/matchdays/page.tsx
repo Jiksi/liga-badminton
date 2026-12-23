@@ -506,7 +506,7 @@ function MatchdaysContent() {
           ? "Pertandingan diperbarui"
           : includeScores
           ? "Hasil pertandingan disimpan"
-          : "Pertandingan dijadwalkan (siap di Live Scoreboard)"
+          : "Pertandingan dijadwalkan"
       );
     } finally {
       setSaving(false);
@@ -1319,7 +1319,7 @@ function MatchdaysContent() {
                   ? "Menyimpan..."
                   : includeScores
                   ? "Simpan Hasil Pertandingan"
-                  : "Jadwalkan ke Scoreboard"}
+                  : "Jadwalkan Pertandingan"}
               </Button>
             </DialogFooter>
           </form>

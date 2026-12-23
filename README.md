@@ -22,6 +22,9 @@ Website pelacakan liga badminton berbasis **Next.js 15 (App Router) + TypeScript
 - **Matchday & Input Skor (`/matchdays`):**
   - Check-in kehadiran pemain (`+1 poin`), indikator kuota laga harian, dan tombol **Acak Pasangan Adil**.
   - Input skor akhir pertandingan (Set 1, Set 2, Set 3) langsung dari halaman Matchday dan otomatis memperbarui klasemen.
+- **Dukungan PWA (Progressive Web App):**
+  - Web App Manifest (`/manifest.webmanifest`), ikon aplikasi (`192x192`, `512x512`, `maskable`, & `apple-touch-icon`), dan Service Worker (`/sw.js`) dengan strategi *network-first* untuk API.
+  - Ajakan install otomatis di browser mobile (dialog native `beforeinstallprompt` di Android dan panduan *Add to Home Screen* di Safari iOS) dengan cooldown dismiss di `localStorage`.
 
 ## Menjalankan Secara Lokal
 

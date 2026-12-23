@@ -1,0 +1,128 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model LeagueSetting {
+  id         Int      @id @default(1)
+  leagueName String   @default("Liga Badminton Kantor")
+  subtitle   String   @default("Rabu Rutin • Ganda Fleksibel")
+  venue      String   @default("GOR Badminton Kantor")
+  playDay    String   @default("Rabu")
+  updatedAt  DateTime @updatedAt
+}
+
+model AdminUser {
+  id           String   @id @default(cuid())
+  username     String   @unique
+  name         String
+  passwordHash String
+  createdAt    DateTime @default(now())
+}
+
+model Player {
+  id          String   @id @default(cuid())
+  name        String
+  nickname    String
+  department  String
+  avatarColor String   @default("#10b981")
+  playStyle   String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  attendances Attendance[]
+  matchesAsA1 Match[]      @relation("TeamAPlayer1")
+  matchesAsA2 Match[]      @relation("TeamAPlayer2")
+  matchesAsB1 Match[]      @relation("TeamBPlayer1")
+  matchesAsB2 Match[]      @relation("TeamBPlayer2")
+}
+
+model Season {
+  id                  String    @id @default(cuid())
+  name                String
+  description         String?
+  startDate           DateTime
+  endDate             DateTime?
+  isActive            Boolean   @default(true)
+  scoringFormat       String    @default("TWO_SET_21") // TWO_SET_21 | ONE_SET_30 | BO3_21
+  pointsPerSet        Int       @default(21)
+  maxPointsPerSet     Int       @default(30)
+  useDeuce            Boolean   @default(true)
+  winPoints           Int       @default(2)
+  drawPoints          Int       @default(1)
+  lossPoints          Int       @default(0)
+  attendancePoints    Int       @default(1)
+  targetMatchesPerDay Int       @default(2)
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  matchdays Matchday[]
+  matches   Match[]
+}
+
+model Matchday {
+  id        String   @id @default(cuid())
+  seasonId  String
+  season    Season   @relation(fields: [seasonId], references: [id], onDelete: Cascade)
+  title     String
+  date      DateTime
+  venue     String?
+  status    String   @default("SCHEDULED") // SCHEDULED | LIVE | COMPLETED
+  notes     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  attendances Attendance[]
+  matches     Match[]
+}
+
+model Attendance {
+  id          String   @id @default(cuid())
+  matchdayId  String
+  matchday    Matchday @relation(fields: [matchdayId], references: [id], onDelete: Cascade)
+  playerId    String
+  player      Player   @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  checkedInAt DateTime @default(now())
+
+  @@unique([matchdayId, playerId])
+}
+
+model Match {
+  id             String    @id @default(cuid())
+  seasonId       String
+  season         Season    @relation(fields: [seasonId], references: [id], onDelete: Cascade)
+  matchdayId     String
+  matchday       Matchday  @relation(fields: [matchdayId], references: [id], onDelete: Cascade)
+  court          String?
+  matchOrder     Int       @default(1)
+  scoringFormat  String    @default("TWO_SET_21") // TWO_SET_21 | ONE_SET_30 | BO3_21
+  isOfficial     Boolean   @default(true)
+  status         String    @default("SCHEDULED") // SCHEDULED | LIVE | COMPLETED
+  teamAPlayer1Id String
+  teamAPlayer2Id String
+  teamBPlayer1Id String
+  teamBPlayer2Id String
+  teamAPlayer1   Player    @relation("TeamAPlayer1", fields: [teamAPlayer1Id], references: [id])
+  teamAPlayer2   Player    @relation("TeamAPlayer2", fields: [teamAPlayer2Id], references: [id])
+  teamBPlayer1   Player    @relation("TeamBPlayer1", fields: [teamBPlayer1Id], references: [id])
+  teamBPlayer2   Player    @relation("TeamBPlayer2", fields: [teamBPlayer2Id], references: [id])
+  set1A          Int?
+  set1B          Int?
+  set2A          Int?
+  set2B          Int?
+  set3A          Int?
+  set3B          Int?
+  setsWonA       Int       @default(0)
+  setsWonB       Int       @default(0)
+  totalPointsA   Int       @default(0)
+  totalPointsB   Int       @default(0)
+  winner         String? // A | B | DRAW
+  playedAt       DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+}

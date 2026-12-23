@@ -22,7 +22,7 @@ export function TrendChart({ data }: { data: TrendPoint[] }) {
 
   if (data.length === 0) {
     return (
-      <div className="flex h-52 items-center justify-center rounded-xl border border-dashed border-slate-300 text-sm text-slate-500 dark:border-slate-700">
+      <div className="flex h-52 items-center justify-center rounded-lg border border-dashed border-border text-xs text-muted-foreground">
         Belum ada data Matchday untuk grafik tren.
       </div>
     );
@@ -32,7 +32,7 @@ export function TrendChart({ data }: { data: TrendPoint[] }) {
   const height = 220;
   const padLeft = 36;
   const padRight = 24;
-  const padTop = 24;
+  const padTop = 26;
   const padBottom = 38;
   const chartW = width - padLeft - padRight;
   const chartH = height - padTop - padBottom;
@@ -60,34 +60,34 @@ export function TrendChart({ data }: { data: TrendPoint[] }) {
   return (
     <div className="space-y-3">
       {/* Interactive Summary Header */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-100/80 px-3.5 py-2 text-xs dark:bg-slate-900/70">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border/60 bg-muted/40 px-3.5 py-2 text-xs">
         <div className="font-semibold">
-          <span className="text-emerald-500">{activePoint.label}</span>{" "}
-          <span className="text-slate-500 dark:text-slate-400">
-            ({activePoint.date})
-          </span>
+          <span className="text-primary">{activePoint.label}</span>{" "}
+          <span className="text-muted-foreground">({activePoint.date})</span>
         </div>
         <div className="flex flex-wrap items-center gap-3 font-mono tabular-score">
           <span>
             Kumulatif:{" "}
-            <strong className="text-emerald-500">
+            <strong className="text-foreground">
               {activePoint.cumulativePts} pt
             </strong>
           </span>
           <span>
             Sesi ini:{" "}
-            <strong className="text-amber-500">+{activePoint.earnedPts} pt</strong>{" "}
-            <span className="text-slate-500">
-              ({activePoint.attendancePts} hadir + {activePoint.matchPts} match)
+            <strong className="text-emerald-600 dark:text-emerald-400">
+              +{activePoint.earnedPts} pt
+            </strong>{" "}
+            <span className="text-muted-foreground">
+              ({activePoint.attendancePts} hadir + {activePoint.matchPts} laga)
             </span>
           </span>
-          <span>
+          <span className="text-muted-foreground">
             {activePoint.wins}M-{activePoint.draws}S-{activePoint.losses}K
           </span>
         </div>
       </div>
 
-      {/* SVG Chart */}
+      {/* SVG Chart — uses dynamic CSS theme variables for Light & Dark mode contrast */}
       <div className="w-full overflow-x-auto">
         <svg
           viewBox={`0 0 ${width} ${height}`}
@@ -96,8 +96,16 @@ export function TrendChart({ data }: { data: TrendPoint[] }) {
         >
           <defs>
             <linearGradient id="trendGrad" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#10b981" stopOpacity="0.35" />
-              <stop offset="100%" stopColor="#10b981" stopOpacity="0.02" />
+              <stop
+                offset="0%"
+                stopColor="var(--league-chart)"
+                stopOpacity="0.28"
+              />
+              <stop
+                offset="100%"
+                stopColor="var(--league-chart)"
+                stopOpacity="0.01"
+              />
             </linearGradient>
           </defs>
 
@@ -112,15 +120,15 @@ export function TrendChart({ data }: { data: TrendPoint[] }) {
                   y1={y}
                   x2={width - padRight}
                   y2={y}
-                  stroke="currentColor"
-                  className="text-slate-200 dark:text-slate-800"
+                  stroke="var(--border)"
                   strokeDasharray="4 4"
                 />
                 <text
                   x={padLeft - 8}
                   y={y + 4}
                   textAnchor="end"
-                  className="fill-slate-400 font-mono text-[10px]"
+                  fill="var(--muted-foreground)"
+                  className="font-mono text-[10px]"
                 >
                   {val}
                 </text>
@@ -133,13 +141,13 @@ export function TrendChart({ data }: { data: TrendPoint[] }) {
           <path
             d={linePath}
             fill="none"
-            stroke="#10b981"
-            strokeWidth="3"
+            stroke="var(--league-chart)"
+            strokeWidth="2.75"
             strokeLinecap="round"
             strokeLinejoin="round"
           />
 
-          {/* Per-matchday earned bar indicator + dots */}
+          {/* Matchday Dots */}
           {data.map((d, i) => {
             const x = getX(i);
             const y = getY(d.cumulativePts);
@@ -151,7 +159,6 @@ export function TrendChart({ data }: { data: TrendPoint[] }) {
                 onMouseEnter={() => setHoveredIdx(i)}
                 onClick={() => setHoveredIdx(i)}
               >
-                {/* Invisible hit column */}
                 <rect
                   x={x - 24}
                   y={padTop}
@@ -166,8 +173,8 @@ export function TrendChart({ data }: { data: TrendPoint[] }) {
                     y1={padTop}
                     x2={x}
                     y2={padTop + chartH}
-                    stroke="#10b981"
-                    strokeOpacity="0.4"
+                    stroke="var(--league-chart)"
+                    strokeOpacity="0.45"
                     strokeDasharray="3 3"
                   />
                 )}
@@ -175,9 +182,13 @@ export function TrendChart({ data }: { data: TrendPoint[] }) {
                 <circle
                   cx={x}
                   cy={y}
-                  r={isHovered ? 7 : 5}
-                  fill={d.attended ? "#10b981" : "#64748b"}
-                  stroke="#070c15"
+                  r={isHovered ? 6.5 : 5}
+                  fill={
+                    d.attended
+                      ? "var(--league-chart)"
+                      : "var(--muted-foreground)"
+                  }
+                  stroke="var(--card)"
                   strokeWidth="2.5"
                 />
 
@@ -185,7 +196,8 @@ export function TrendChart({ data }: { data: TrendPoint[] }) {
                   x={x}
                   y={y - 11}
                   textAnchor="middle"
-                  className="fill-emerald-500 font-mono text-[10px] font-bold"
+                  fill="var(--foreground)"
+                  className="font-mono text-[10px] font-bold"
                 >
                   {d.cumulativePts}
                 </text>
@@ -194,7 +206,8 @@ export function TrendChart({ data }: { data: TrendPoint[] }) {
                   x={x}
                   y={height - 16}
                   textAnchor="middle"
-                  className="fill-slate-500 text-[10px] font-semibold dark:fill-slate-400"
+                  fill="var(--foreground)"
+                  className="text-[10px] font-semibold"
                 >
                   {d.label}
                 </text>
@@ -202,7 +215,8 @@ export function TrendChart({ data }: { data: TrendPoint[] }) {
                   x={x}
                   y={height - 4}
                   textAnchor="middle"
-                  className="fill-slate-400 text-[9px]"
+                  fill="var(--muted-foreground)"
+                  className="text-[9px]"
                 >
                   {d.date}
                 </text>

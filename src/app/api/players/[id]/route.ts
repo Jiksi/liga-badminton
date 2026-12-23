@@ -9,12 +9,12 @@ import {
   computeStandings,
 } from "@/lib/analytics";
 
+const INK_STYLES = ["folk", "studio", "clay", "doodle", "pop", "ink"] as const;
+
 const updatePlayerSchema = z.object({
-  name: z.string().min(2).max(60).optional(),
-  nickname: z.string().min(1).max(24).optional(),
-  department: z.string().min(1).max(40).optional(),
-  avatarColor: z.string().min(4).max(20).optional(),
-  playStyle: z.string().max(40).optional().nullable(),
+  name: z.string().trim().min(2).max(60).optional(),
+  avatarSeed: z.string().trim().max(120).optional(),
+  avatarStyle: z.enum(INK_STYLES).optional(),
   isActive: z.boolean().optional(),
 });
 
@@ -53,6 +53,7 @@ export async function GET(
         standing: null,
         trends: [],
         partners: [],
+        opponents: [],
         matches: [],
       });
     }
@@ -117,7 +118,6 @@ export async function GET(
         m.teamBPlayer2Id === player.id
     );
 
-    // Opponent breakdown (Nemesis & Favorite Victim)
     const oppMap = new Map<
       string,
       {

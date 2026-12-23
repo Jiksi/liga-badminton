@@ -1,32 +1,56 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, {
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
 import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
-  Award,
-  CalendarDays,
-  ChevronRight,
-  Crown,
-  Flame,
-  HeartHandshake,
-  MonitorPlay,
+  AlertCircle,
+  ArrowUpRight,
   Radio,
+  RefreshCw,
   Search,
-  Sparkles,
-  Swords,
-  Trophy,
-  Users,
 } from "lucide-react";
 import { PlayerAvatar } from "@/components/PlayerAvatar";
-import { MatchCard, type MatchItem } from "@/components/MatchCard";
+import { AwardLegend, PlayerAwardIcons } from "@/components/AwardIcon";
+import type { PlayerAwardBadge } from "@/lib/awards";
+import { Card, CardContent } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+import { cn } from "@/lib/utils";
 
 interface Player {
   id: string;
   name: string;
-  nickname: string;
-  department: string;
-  avatarColor: string;
-  playStyle?: string | null;
+  avatarSeed: string;
+  avatarStyle: string;
   isActive: boolean;
 }
 
@@ -63,36 +87,11 @@ interface PlayerStanding {
   pointsAgainst: number;
   pointDiff: number;
   winRate: number;
-  unbeatenRate: number;
   recentForm: Array<"W" | "D" | "L">;
-  currentWinStreak: number;
-  longestWinStreak: number;
-  badges: string[];
+  awardBadges: PlayerAwardBadge[];
 }
 
-interface SeasonAward {
-  id: string;
-  title: string;
-  subtitle: string;
-  metric: string;
-  accent: "gold" | "emerald" | "sky" | "amber" | "violet" | "rose";
-  players: Player[];
-}
-
-interface PairChemistry {
-  pairKey: string;
-  player1: Player;
-  player2: Player;
-  played: number;
-  wins: number;
-  draws: number;
-  losses: number;
-  pointDiff: number;
-  winRate: number;
-  pointsEarned: number;
-}
-
-interface DashboardData {
+interface DashboardStandingsData {
   settings: {
     leagueName: string;
     subtitle: string;
@@ -102,736 +101,459 @@ interface DashboardData {
   seasons: Season[];
   activeSeason: Season | null;
   standings: PlayerStanding[];
-  awards: SeasonAward[];
-  topPairs: PairChemistry[];
   matchdays: Array<{
     id: string;
     title: string;
     date: string;
     status: string;
-    _count: { matches: number; attendances: number };
   }>;
-  recentMatches: MatchItem[];
-  liveMatches: MatchItem[];
-  summary: {
-    totalPlayers: number;
-    totalMatchdays: number;
-    completedMatches: number;
-    liveMatchesCount: number;
-  };
 }
 
-const ACCENT_STYLE: Record<SeasonAward["accent"], string> = {
-  gold: "from-amber-500/20 to-yellow-500/5 border-amber-500/30 text-amber-500",
-  emerald:
-    "from-emerald-500/20 to-teal-500/5 border-emerald-500/30 text-emerald-500",
-  sky: "from-sky-500/20 to-cyan-500/5 border-sky-500/30 text-sky-500",
-  amber: "from-orange-500/20 to-amber-500/5 border-orange-500/30 text-orange-500",
-  violet:
-    "from-violet-500/20 to-purple-500/5 border-violet-500/30 text-violet-500",
-  rose: "from-rose-500/20 to-pink-500/5 border-rose-500/30 text-rose-500",
-};
+function StandingsContent() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const urlSeasonId = searchParams.get("season") || "";
 
-export default function DashboardPage() {
-  const [data, setData] = useState<DashboardData | null>(null);
-  const [seasonId, setSeasonId] = useState<string>("");
+  const [data, setData] = useState<DashboardStandingsData | null>(null);
+  const [seasonId, setSeasonId] = useState<string>(urlSeasonId);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
-  const [deptFilter, setDeptFilter] = useState("ALL");
 
-  const loadDashboard = useCallback(async (selectedSeason?: string) => {
+  const loadStandings = useCallback(async (selectedSeason?: string) => {
     setLoading(true);
+    setError(null);
     try {
       const qs = selectedSeason ? `?seasonId=${selectedSeason}` : "";
       const res = await fetch(`/api/dashboard${qs}`, { cache: "no-store" });
-      const json = await res.json();
+      if (!res.ok) {
+        throw new Error("Gagal memuat data klasemen dari server.");
+      }
+      const json: DashboardStandingsData = await res.json();
       setData(json);
       if (!selectedSeason && json.activeSeason?.id) {
         setSeasonId(json.activeSeason.id);
+      } else if (selectedSeason) {
+        setSeasonId(selectedSeason);
       }
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Terjadi kesalahan jaringan."
+      );
     } finally {
       setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    loadDashboard();
-  }, [loadDashboard]);
+    loadStandings(urlSeasonId || undefined);
+  }, [urlSeasonId, loadStandings]);
 
   const handleSeasonChange = (nextId: string) => {
     setSeasonId(nextId);
-    loadDashboard(nextId);
+    const params = new URLSearchParams(searchParams.toString());
+    params.set("season", nextId);
+    router.replace(`/?${params.toString()}`, { scroll: false });
   };
-
-  const departments = useMemo(() => {
-    if (!data) return [];
-    return Array.from(
-      new Set(data.standings.map((s) => s.player.department))
-    ).sort();
-  }, [data]);
 
   const filteredStandings = useMemo(() => {
     if (!data) return [];
     const q = search.trim().toLowerCase();
-    return data.standings.filter((s) => {
-      const matchDept =
-        deptFilter === "ALL" || s.player.department === deptFilter;
-      const matchSearch =
-        !q ||
-        s.player.name.toLowerCase().includes(q) ||
-        s.player.nickname.toLowerCase().includes(q) ||
-        s.player.department.toLowerCase().includes(q);
-      return matchDept && matchSearch;
-    });
-  }, [data, search, deptFilter]);
+    if (!q) return data.standings;
+    return data.standings.filter((s) =>
+      s.player.name.toLowerCase().includes(q)
+    );
+  }, [data, search]);
 
-  const top3 = data?.standings.slice(0, 3) ?? [];
   const liveMatchday = data?.matchdays.find((m) => m.status === "LIVE");
+  const season = data?.activeSeason;
 
   if (loading && !data) {
     return (
-      <div className="space-y-6">
-        <div className="h-44 animate-pulse rounded-3xl bg-slate-200/70 dark:bg-slate-800/50" />
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {[1, 2, 3, 4].map((n) => (
-            <div
-              key={n}
-              className="h-24 animate-pulse rounded-2xl bg-slate-200/70 dark:bg-slate-800/50"
-            />
-          ))}
-        </div>
-        <div className="h-96 animate-pulse rounded-3xl bg-slate-200/70 dark:bg-slate-800/50" />
+      <div className="space-y-5">
+        <Skeleton className="h-24 w-full rounded-xl" />
+        <Skeleton className="h-[480px] w-full rounded-xl" />
       </div>
     );
   }
 
-  const season = data?.activeSeason;
+  if (error && !data) {
+    return (
+      <Card className="border-destructive/30">
+        <CardContent className="flex flex-col items-center justify-center gap-3 py-12 text-center">
+          <AlertCircle className="h-8 w-8 text-destructive" />
+          <div className="space-y-1">
+            <h2 className="font-display text-base font-bold">
+              Tidak Dapat Memuat Klasemen
+            </h2>
+            <p className="text-xs text-muted-foreground">{error}</p>
+          </div>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => loadStandings(seasonId || undefined)}
+          >
+            <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
+            Coba Lagi
+          </Button>
+        </CardContent>
+      </Card>
+    );
+  }
 
   return (
-    <div className="space-y-8">
-      {/* Arena Hero Banner */}
-      <section className="relative overflow-hidden rounded-3xl border border-emerald-500/25 bg-gradient-to-br from-[#0a1929] via-[#0d2229] to-[#08131d] p-6 text-white shadow-xl sm:p-8">
-        <div className="pointer-events-none absolute -right-16 -top-16 h-64 w-64 rounded-full bg-emerald-500/15 blur-3xl" />
-        <div className="pointer-events-none absolute -bottom-20 left-1/3 h-56 w-56 rounded-full bg-amber-400/10 blur-3xl" />
-
-        <div className="relative flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
-          <div className="space-y-3">
-            <div className="inline-flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-500/15 px-3 py-1 text-xs font-bold text-emerald-300">
-                <Sparkles className="h-3.5 w-3.5" />
-                {data?.settings.playDay || "Rabu"} Rutin •{" "}
-                {data?.settings.venue || "GOR Kantor"}
-              </span>
-              {liveMatchday && (
-                <Link
-                  href={`/matchdays?id=${liveMatchday.id}`}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-rose-400/40 bg-rose-500/20 px-3 py-1 text-xs font-bold text-rose-300 transition hover:bg-rose-500/30"
+    <div className="space-y-5">
+      {/* Premier League Style Compact Masthead & Filter Bar */}
+      <div className="flex flex-col justify-between gap-4 rounded-xl border border-border bg-card p-4 shadow-2xs sm:p-5 lg:flex-row lg:items-center">
+        <div className="space-y-1.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <span
+              className="inline-block h-2.5 w-2.5 rounded-full"
+              style={{ backgroundColor: "var(--league-brand)" }}
+            />
+            <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+              Klasemen Resmi
+              {data?.settings.playDay ? ` • ${data.settings.playDay}` : ""}
+              {data?.settings.venue ? ` • ${data.settings.venue}` : ""}
+            </span>
+            {liveMatchday && (
+              <Link href={`/matchdays?id=${liveMatchday.id}`}>
+                <Badge
+                  variant="destructive"
+                  className="gap-1 px-2 py-0.5 text-[10px] font-bold uppercase"
                 >
-                  <Radio className="h-3.5 w-3.5 animate-pulse" />
+                  <Radio className="h-2.5 w-2.5 animate-pulse" />
                   LIVE: {liveMatchday.title}
-                </Link>
-              )}
-            </div>
-
-            <h1 className="font-display text-3xl font-black tracking-tight sm:text-4xl">
-              {data?.settings.leagueName || "Liga Badminton Kantor"}
-            </h1>
-
-            {season && (
-              <div className="flex flex-wrap items-center gap-2 text-xs text-slate-300">
-                <span className="rounded-lg bg-white/10 px-2.5 py-1 font-semibold">
-                  {season.scoringFormat === "TWO_SET_21"
-                    ? `2 Set × ${season.pointsPerSet} Poin`
-                    : season.scoringFormat === "ONE_SET_30"
-                    ? "1 Set × 30 Poin"
-                    : `Bo3 × ${season.pointsPerSet} Poin`}
-                </span>
-                <span className="rounded-lg bg-emerald-500/20 px-2.5 py-1 font-bold text-emerald-300">
-                  Menang +{season.winPoints}
-                </span>
-                <span className="rounded-lg bg-amber-500/20 px-2.5 py-1 font-bold text-amber-300">
-                  Imbang +{season.drawPoints}
-                </span>
-                <span className="rounded-lg bg-slate-500/25 px-2.5 py-1 font-semibold text-slate-300">
-                  Kalah {season.lossPoints}
-                </span>
-                <span className="rounded-lg bg-sky-500/20 px-2.5 py-1 font-bold text-sky-300">
-                  Hadir +{season.attendancePoints}
-                </span>
-                <span className="rounded-lg bg-white/10 px-2.5 py-1 font-semibold">
-                  Maks {season.targetMatchesPerDay} Match Poin/Sesi
-                </span>
-              </div>
+                </Badge>
+              </Link>
             )}
           </div>
 
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center lg:flex-col lg:items-end">
-            {data && data.seasons.length > 0 && (
-              <select
-                value={seasonId}
-                onChange={(e) => handleSeasonChange(e.target.value)}
-                className="rounded-xl border border-white/15 bg-white/10 px-4 py-2.5 text-sm font-bold text-white outline-none backdrop-blur transition hover:bg-white/15"
-              >
+          <h1 className="font-display text-2xl font-black tracking-tight text-foreground sm:text-3xl">
+            Klasemen {season ? season.name : "Liga"}
+          </h1>
+        </div>
+
+        <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
+          <div className="relative w-full sm:w-56">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              type="search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Cari nama pemain..."
+              className="h-9 pl-9 text-xs"
+            />
+          </div>
+
+          {data && data.seasons.length > 0 && (
+            <Select value={seasonId} onValueChange={handleSeasonChange}>
+              <SelectTrigger className="h-9 w-full text-xs font-semibold sm:w-52">
+                <SelectValue placeholder="Pilih Musim" />
+              </SelectTrigger>
+              <SelectContent>
                 {data.seasons.map((s) => (
-                  <option key={s.id} value={s.id} className="bg-slate-900 text-white">
+                  <SelectItem key={s.id} value={s.id} className="text-xs">
                     {s.name} {s.isActive ? "(Aktif)" : ""}
-                  </option>
+                  </SelectItem>
                 ))}
-              </select>
-            )}
-
-            <div className="flex flex-wrap gap-2">
-              <Link
-                href="/scoreboard"
-                className="inline-flex items-center gap-2 rounded-xl bg-emerald-500 px-4 py-2.5 text-sm font-extrabold text-slate-950 shadow-lg shadow-emerald-500/25 transition hover:bg-emerald-400"
-              >
-                <MonitorPlay className="h-4 w-4" />
-                Live Scoreboard
-              </Link>
-              <Link
-                href="/matchdays"
-                className="inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/10 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-white/20"
-              >
-                <CalendarDays className="h-4 w-4" />
-                Jadwal Rabu
-              </Link>
-            </div>
-          </div>
+              </SelectContent>
+            </Select>
+          )}
         </div>
-      </section>
+      </div>
 
-      {/* Summary KPI Cards */}
-      <section className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <div className="surface-card rounded-2xl p-4">
-          <div className="flex items-center justify-between text-xs font-semibold text-slate-500 dark:text-slate-400">
-            <span>Pemain Aktif</span>
-            <Users className="h-4 w-4 text-emerald-500" />
-          </div>
-          <div className="mt-2 font-mono text-2xl font-extrabold tabular-score sm:text-3xl">
-            {data?.summary.totalPlayers ?? 0}
-          </div>
-          <div className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
-            Lintas {departments.length} divisi kantor
-          </div>
-        </div>
+      {/* Main Standings Table — Clean Premier League Layout */}
+      <Card className="overflow-hidden py-0 shadow-2xs">
+        <div className="overflow-x-auto">
+          <Table className="min-w-[640px]">
+            <TableHeader>
+              <TableRow className="border-b border-border bg-muted/60 hover:bg-muted/60">
+                <TableHead className="sticky left-0 z-20 w-14 bg-muted/95 px-3 text-center text-[11px] font-bold uppercase tracking-wider text-muted-foreground backdrop-blur-xs">
+                  Pos
+                </TableHead>
+                <TableHead className="sticky left-14 z-20 min-w-[190px] bg-muted/95 px-3 text-[11px] font-bold uppercase tracking-wider text-muted-foreground backdrop-blur-xs">
+                  Pemain
+                </TableHead>
+                <TableHead className="px-2.5 text-center text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <span className="cursor-help">Main</span>
+                    </TooltipTrigger>
+                    <TooltipContent>Jumlah Pertandingan Resmi</TooltipContent>
+                  </Tooltip>
+                </TableHead>
+                <TableHead className="px-2.5 text-center text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <span className="cursor-help">M</span>
+                    </TooltipTrigger>
+                    <TooltipContent>Menang</TooltipContent>
+                  </Tooltip>
+                </TableHead>
+                <TableHead className="px-2.5 text-center text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <span className="cursor-help">S</span>
+                    </TooltipTrigger>
+                    <TooltipContent>Seri / Imbang 1-1</TooltipContent>
+                  </Tooltip>
+                </TableHead>
+                <TableHead className="px-2.5 text-center text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <span className="cursor-help">K</span>
+                    </TooltipTrigger>
+                    <TooltipContent>Kalah</TooltipContent>
+                  </Tooltip>
+                </TableHead>
+                <TableHead className="hidden px-2.5 text-center text-[11px] font-bold uppercase tracking-wider text-muted-foreground md:table-cell">
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <span className="cursor-help">Hadir</span>
+                    </TooltipTrigger>
+                    <TooltipContent>Total Kehadiran Sesi</TooltipContent>
+                  </Tooltip>
+                </TableHead>
+                <TableHead className="hidden px-2.5 text-center text-[11px] font-bold uppercase tracking-wider text-muted-foreground md:table-cell">
+                  Set +/-
+                </TableHead>
+                <TableHead className="px-2.5 text-center text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                  Skor +/-
+                </TableHead>
+                <TableHead className="hidden px-3 text-center text-[11px] font-bold uppercase tracking-wider text-muted-foreground sm:table-cell">
+                  5 Terakhir
+                </TableHead>
+                <TableHead className="px-4 text-right text-[11px] font-extrabold uppercase tracking-wider text-foreground">
+                  Poin
+                </TableHead>
+              </TableRow>
+            </TableHeader>
 
-        <div className="surface-card rounded-2xl p-4">
-          <div className="flex items-center justify-between text-xs font-semibold text-slate-500 dark:text-slate-400">
-            <span>Matchday Rabu</span>
-            <CalendarDays className="h-4 w-4 text-sky-500" />
-          </div>
-          <div className="mt-2 font-mono text-2xl font-extrabold tabular-score sm:text-3xl">
-            {data?.summary.totalMatchdays ?? 0}
-          </div>
-          <div className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
-            Sesi musim berjalan
-          </div>
-        </div>
+            <TableBody>
+              {filteredStandings.length === 0 ? (
+                <TableRow>
+                  <TableCell
+                    colSpan={11}
+                    className="py-12 text-center text-sm text-muted-foreground"
+                  >
+                    {search
+                      ? "Tidak ada pemain yang cocok dengan pencarian."
+                      : "Belum ada data klasemen pada musim ini."}
+                  </TableCell>
+                </TableRow>
+              ) : (
+                filteredStandings.map((row) => {
+                  const isLeader = row.rank === 1;
+                  const isPodium = row.rank === 2 || row.rank === 3;
 
-        <div className="surface-card rounded-2xl p-4">
-          <div className="flex items-center justify-between text-xs font-semibold text-slate-500 dark:text-slate-400">
-            <span>Laga Selesai</span>
-            <Trophy className="h-4 w-4 text-amber-500" />
-          </div>
-          <div className="mt-2 font-mono text-2xl font-extrabold tabular-score sm:text-3xl">
-            {data?.summary.completedMatches ?? 0}
-          </div>
-          <div className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
-            Pertandingan ganda tercatat
-          </div>
-        </div>
-
-        <div className="surface-card rounded-2xl p-4">
-          <div className="flex items-center justify-between text-xs font-semibold text-slate-500 dark:text-slate-400">
-            <span>Menunggu / Live</span>
-            <Radio className="h-4 w-4 text-rose-500" />
-          </div>
-          <div className="mt-2 font-mono text-2xl font-extrabold tabular-score sm:text-3xl">
-            {data?.liveMatches.length ?? 0}
-          </div>
-          <div className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
-            Siap dihitung di Scoreboard
-          </div>
-        </div>
-      </section>
-
-      {/* Top 3 Podium */}
-      {top3.length > 0 && (
-        <section>
-          <div className="mb-4 flex items-center justify-between">
-            <h2 className="flex items-center gap-2 font-display text-xl font-extrabold">
-              <Crown className="h-5 w-5 text-amber-400" />
-              Podium Top 3 Sementara
-            </h2>
-            <Link
-              href="/h2h"
-              className="inline-flex items-center gap-1 text-xs font-bold text-emerald-500 hover:underline"
-            >
-              Bandingkan H2H <ChevronRight className="h-4 w-4" />
-            </Link>
-          </div>
-
-          <div className="grid gap-4 md:grid-cols-3">
-            {top3.map((row, idx) => {
-              const podiumColors = [
-                "border-amber-400/50 bg-gradient-to-b from-amber-500/15 to-transparent",
-                "border-slate-400/40 bg-gradient-to-b from-slate-400/10 to-transparent",
-                "border-orange-500/40 bg-gradient-to-b from-orange-500/10 to-transparent",
-              ];
-              const medalBadge = [
-                "bg-amber-400 text-slate-950",
-                "bg-slate-300 text-slate-950",
-                "bg-orange-400 text-slate-950",
-              ];
-              return (
-                <Link
-                  key={row.player.id}
-                  href={`/players/${row.player.id}`}
-                  className={`surface-card relative flex flex-col justify-between rounded-2xl p-5 transition hover:-translate-y-0.5 hover:shadow-lg ${podiumColors[idx]}`}
-                >
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="flex items-center gap-3">
-                      <div className="relative">
-                        <PlayerAvatar
-                          name={row.player.name}
-                          color={row.player.avatarColor}
-                          size="lg"
+                  return (
+                    <TableRow
+                      key={row.player.id}
+                      className="group border-b border-border/70 transition-colors hover:bg-muted/40"
+                    >
+                      {/* Sticky Rank Cell with Premier League zone indicator bar */}
+                      <TableCell className="sticky left-0 z-10 bg-card px-3 py-3 text-center font-mono text-xs font-bold tabular-score group-hover:bg-muted/40">
+                        <span
+                          aria-hidden="true"
+                          className={cn(
+                            "absolute bottom-0 left-0 top-0 w-1",
+                            isLeader
+                              ? "bg-amber-500"
+                              : isPodium
+                              ? "bg-emerald-500"
+                              : "bg-transparent"
+                          )}
                         />
                         <span
-                          className={`absolute -bottom-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full font-mono text-xs font-black shadow ${medalBadge[idx]}`}
+                          className={cn(
+                            "inline-flex h-6 w-6 items-center justify-center rounded text-xs font-extrabold",
+                            isLeader
+                              ? "bg-amber-500/15 text-amber-700 dark:text-amber-300"
+                              : isPodium
+                              ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                              : "text-muted-foreground"
+                          )}
                         >
                           {row.rank}
                         </span>
-                      </div>
-                      <div>
-                        <div className="font-display text-lg font-extrabold leading-tight">
-                          {row.player.name}
+                      </TableCell>
+
+                      {/* Sticky Player Cell + Inline Award Icons */}
+                      <TableCell className="sticky left-14 z-10 bg-card px-3 py-3 group-hover:bg-muted/40">
+                        <div className="flex items-center gap-2.5">
+                          <Link
+                            href={`/players/${row.player.id}`}
+                            className="flex min-w-0 items-center gap-2.5 hover:underline"
+                          >
+                            <PlayerAvatar
+                              name={row.player.name}
+                              seed={row.player.avatarSeed}
+                              avatarStyle={row.player.avatarStyle}
+                              size="sm"
+                            />
+                            <span className="truncate text-sm font-bold text-foreground group-hover:text-primary">
+                              {row.player.name}
+                            </span>
+                          </Link>
+                          <PlayerAwardIcons badges={row.awardBadges} />
                         </div>
-                        <div className="text-xs text-slate-500 dark:text-slate-400">
-                          {row.player.department}
-                          {row.player.playStyle
-                            ? ` • ${row.player.playStyle}`
-                            : ""}
+                      </TableCell>
+
+                      {/* Main (Played) */}
+                      <TableCell className="px-2.5 py-3 text-center font-mono text-xs font-semibold tabular-score">
+                        {row.played}
+                      </TableCell>
+
+                      {/* Menang */}
+                      <TableCell className="px-2.5 py-3 text-center font-mono text-xs font-semibold text-foreground tabular-score">
+                        {row.wins}
+                      </TableCell>
+
+                      {/* Seri */}
+                      <TableCell className="px-2.5 py-3 text-center font-mono text-xs text-muted-foreground tabular-score">
+                        {row.draws}
+                      </TableCell>
+
+                      {/* Kalah */}
+                      <TableCell className="px-2.5 py-3 text-center font-mono text-xs text-muted-foreground tabular-score">
+                        {row.losses}
+                      </TableCell>
+
+                      {/* Hadir */}
+                      <TableCell className="hidden px-2.5 py-3 text-center font-mono text-xs text-muted-foreground tabular-score md:table-cell">
+                        {row.attendances}×
+                      </TableCell>
+
+                      {/* Set +/- */}
+                      <TableCell className="hidden px-2.5 py-3 text-center font-mono text-xs font-semibold tabular-score md:table-cell">
+                        <span
+                          className={cn(
+                            row.setDiff > 0
+                              ? "text-emerald-600 dark:text-emerald-400"
+                              : row.setDiff < 0
+                              ? "text-rose-600 dark:text-rose-400"
+                              : "text-muted-foreground"
+                          )}
+                        >
+                          {row.setDiff > 0 ? `+${row.setDiff}` : row.setDiff}
+                        </span>
+                      </TableCell>
+
+                      {/* Skor +/- */}
+                      <TableCell className="px-2.5 py-3 text-center font-mono text-xs font-semibold tabular-score">
+                        <span
+                          className={cn(
+                            row.pointDiff > 0
+                              ? "text-emerald-600 dark:text-emerald-400"
+                              : row.pointDiff < 0
+                              ? "text-rose-600 dark:text-rose-400"
+                              : "text-muted-foreground"
+                          )}
+                        >
+                          {row.pointDiff > 0
+                            ? `+${row.pointDiff}`
+                            : row.pointDiff}
+                        </span>
+                      </TableCell>
+
+                      {/* Form 5 */}
+                      <TableCell className="hidden px-3 py-3 sm:table-cell">
+                        <div className="flex items-center justify-center gap-1">
+                          {row.recentForm.length === 0 ? (
+                            <span className="text-xs text-muted-foreground">
+                              —
+                            </span>
+                          ) : (
+                            row.recentForm.map((f, i) => (
+                              <span
+                                key={i}
+                                className={cn(
+                                  "inline-flex h-5 w-5 items-center justify-center rounded-full font-mono text-[10px] font-extrabold text-white",
+                                  f === "W"
+                                    ? "bg-emerald-600"
+                                    : f === "D"
+                                    ? "bg-slate-400 dark:bg-slate-600"
+                                    : "bg-rose-600"
+                                )}
+                              >
+                                {f === "W" ? "M" : f === "D" ? "S" : "K"}
+                              </span>
+                            ))
+                          )}
                         </div>
-                      </div>
-                    </div>
+                      </TableCell>
 
-                    <div className="text-right">
-                      <div className="font-mono text-3xl font-black leading-none text-emerald-500 tabular-score">
-                        {row.totalPoints}
-                      </div>
-                      <div className="mt-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                        Total Poin
-                      </div>
-                    </div>
-                  </div>
+                      {/* Total Points */}
+                      <TableCell className="bg-muted/25 px-4 py-3 text-right">
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <span className="cursor-help font-mono text-base font-black text-foreground tabular-score">
+                              {row.totalPoints}
+                            </span>
+                          </TooltipTrigger>
+                          <TooltipContent side="left" className="text-xs">
+                            {row.attendancePoints} poin hadir + {row.matchPoints}{" "}
+                            poin laga
+                          </TooltipContent>
+                        </Tooltip>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })
+              )}
+            </TableBody>
+          </Table>
+        </div>
 
-                  <div className="mt-4 grid grid-cols-3 gap-2 rounded-xl bg-slate-100/80 p-2.5 text-center text-xs dark:bg-slate-900/60">
-                    <div>
-                      <div className="font-mono font-bold tabular-score">
-                        {row.wins}M-{row.draws}S-{row.losses}K
-                      </div>
-                      <div className="text-[10px] text-slate-500">Rekor</div>
-                    </div>
-                    <div>
-                      <div className="font-mono font-bold text-sky-500 tabular-score">
-                        +{row.attendancePoints} ({row.attendances}×)
-                      </div>
-                      <div className="text-[10px] text-slate-500">Hadir</div>
-                    </div>
-                    <div>
-                      <div
-                        className={`font-mono font-bold tabular-score ${
-                          row.pointDiff >= 0
-                            ? "text-emerald-500"
-                            : "text-rose-500"
-                        }`}
-                      >
-                        {row.pointDiff >= 0 ? `+${row.pointDiff}` : row.pointDiff}
-                      </div>
-                      <div className="text-[10px] text-slate-500">Skor +/-</div>
-                    </div>
-                  </div>
-                </Link>
-              );
-            })}
-          </div>
-        </section>
-      )}
-
-      {/* Full Leaderboard Table */}
-      <section className="surface-card overflow-hidden rounded-3xl">
-        <div className="flex flex-col justify-between gap-4 border-b border-slate-200/80 p-5 dark:border-slate-800 sm:flex-row sm:items-center">
-          <div>
-            <h2 className="flex items-center gap-2 font-display text-xl font-extrabold">
-              <Trophy className="h-5 w-5 text-emerald-500" />
-              Klasemen Individu {season ? `— ${season.name}` : ""}
-            </h2>
-            <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-              Tie-breaker: Total Poin → Selisih Set → Selisih Skor → Win Rate.
-              Klik nama pemain untuk statistik lengkap &amp; grafik tren.
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="relative">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-              <input
-                type="text"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Cari pemain..."
-                className="w-44 rounded-xl border border-slate-300 bg-white py-2 pl-9 pr-3 text-xs font-medium outline-none transition focus:border-emerald-500 dark:border-slate-700 dark:bg-slate-900"
-              />
+        {/* Footer Legend & Quick Rules */}
+        <div className="space-y-3 border-t border-border bg-muted/30 px-4 py-3.5 sm:px-5">
+          <div className="flex flex-col justify-between gap-2 text-xs text-muted-foreground sm:flex-row sm:items-center">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-2.5 w-2.5 rounded-xs bg-amber-500" />
+                <span>Pemuncak Klasemen</span>
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-2.5 w-2.5 rounded-xs bg-emerald-500" />
+                <span>Zona Podium (Top 3)</span>
+              </span>
+              {season && (
+                <span>
+                  Aturan Poin: Menang +{season.winPoints} • Seri +
+                  {season.drawPoints} • Kalah {season.lossPoints} • Hadir +
+                  {season.attendancePoints}
+                </span>
+              )}
             </div>
 
-            <select
-              value={deptFilter}
-              onChange={(e) => setDeptFilter(e.target.value)}
-              className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold outline-none focus:border-emerald-500 dark:border-slate-700 dark:bg-slate-900"
-            >
-              <option value="ALL">Semua Divisi</option>
-              {departments.map((d) => (
-                <option key={d} value={d}>
-                  {d}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
-
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[780px] text-left text-sm">
-            <thead>
-              <tr className="border-b border-slate-200/80 bg-slate-50/80 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:border-slate-800 dark:bg-slate-900/50 dark:text-slate-400">
-                <th className="px-4 py-3 text-center">#</th>
-                <th className="px-4 py-3">Pemain</th>
-                <th className="px-3 py-3 text-center">Hadir</th>
-                <th className="px-3 py-3 text-center">Main</th>
-                <th className="px-3 py-3 text-center">M / S / K</th>
-                <th className="px-3 py-3 text-center">Set +/-</th>
-                <th className="px-3 py-3 text-center">Skor +/-</th>
-                <th className="px-3 py-3 text-center">Win %</th>
-                <th className="px-3 py-3 text-center">Form 5</th>
-                <th className="px-4 py-3 text-right">Total Poin</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-200/70 dark:divide-slate-800/70">
-              {filteredStandings.length === 0 ? (
-                <tr>
-                  <td
-                    colSpan={10}
-                    className="px-4 py-10 text-center text-sm text-slate-500"
-                  >
-                    Belum ada data klasemen yang cocok.
-                  </td>
-                </tr>
-              ) : (
-                filteredStandings.map((row) => (
-                  <tr
-                    key={row.player.id}
-                    className="transition hover:bg-emerald-500/5"
-                  >
-                    <td className="px-4 py-3 text-center font-mono font-extrabold tabular-score">
-                      <span
-                        className={`inline-flex h-7 w-7 items-center justify-center rounded-lg text-xs ${
-                          row.rank === 1
-                            ? "bg-amber-400 text-slate-950"
-                            : row.rank === 2
-                            ? "bg-slate-300 text-slate-950"
-                            : row.rank === 3
-                            ? "bg-orange-400 text-slate-950"
-                            : "text-slate-500 dark:text-slate-400"
-                        }`}
-                      >
-                        {row.rank}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3">
-                      <Link
-                        href={`/players/${row.player.id}`}
-                        className="group flex items-center gap-3"
-                      >
-                        <PlayerAvatar
-                          name={row.player.name}
-                          color={row.player.avatarColor}
-                          size="sm"
-                        />
-                        <div>
-                          <div className="flex flex-wrap items-center gap-1.5 font-bold group-hover:text-emerald-500">
-                            <span>{row.player.name}</span>
-                            {row.badges.slice(0, 2).map((b) => (
-                              <span
-                                key={b}
-                                className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-500"
-                              >
-                                {b}
-                              </span>
-                            ))}
-                          </div>
-                          <div className="text-xs text-slate-500 dark:text-slate-400">
-                            {row.player.department}
-                          </div>
-                        </div>
-                      </Link>
-                    </td>
-                    <td className="px-3 py-3 text-center font-mono text-xs font-bold text-sky-500 tabular-score">
-                      {row.attendances}×
-                      <div className="text-[10px] font-normal text-slate-400">
-                        +{row.attendancePoints}pt
-                      </div>
-                    </td>
-                    <td className="px-3 py-3 text-center font-mono font-bold tabular-score">
-                      {row.played}
-                    </td>
-                    <td className="px-3 py-3 text-center font-mono text-xs font-bold tabular-score">
-                      <span className="text-emerald-500">{row.wins}</span>
-                      <span className="mx-0.5 text-slate-400">/</span>
-                      <span className="text-amber-500">{row.draws}</span>
-                      <span className="mx-0.5 text-slate-400">/</span>
-                      <span className="text-rose-500">{row.losses}</span>
-                    </td>
-                    <td className="px-3 py-3 text-center font-mono text-xs font-bold tabular-score">
-                      <span
-                        className={
-                          row.setDiff > 0
-                            ? "text-emerald-500"
-                            : row.setDiff < 0
-                            ? "text-rose-500"
-                            : "text-slate-400"
-                        }
-                      >
-                        {row.setDiff > 0 ? `+${row.setDiff}` : row.setDiff}
-                      </span>
-                    </td>
-                    <td className="px-3 py-3 text-center font-mono text-xs font-bold tabular-score">
-                      <span
-                        className={
-                          row.pointDiff > 0
-                            ? "text-emerald-500"
-                            : row.pointDiff < 0
-                            ? "text-rose-500"
-                            : "text-slate-400"
-                        }
-                      >
-                        {row.pointDiff > 0 ? `+${row.pointDiff}` : row.pointDiff}
-                      </span>
-                    </td>
-                    <td className="px-3 py-3 text-center font-mono text-xs font-semibold tabular-score">
-                      {row.winRate}%
-                    </td>
-                    <td className="px-3 py-3">
-                      <div className="flex items-center justify-center gap-1">
-                        {row.recentForm.length === 0 ? (
-                          <span className="text-xs text-slate-400">—</span>
-                        ) : (
-                          row.recentForm.map((f, i) => (
-                            <span
-                              key={i}
-                              className={`flex h-5 w-5 items-center justify-center rounded-md font-mono text-[10px] font-black ${
-                                f === "W"
-                                  ? "bg-emerald-500/20 text-emerald-500"
-                                  : f === "D"
-                                  ? "bg-amber-500/20 text-amber-500"
-                                  : "bg-rose-500/20 text-rose-500"
-                              }`}
-                              title={
-                                f === "W"
-                                  ? "Menang (2-0)"
-                                  : f === "D"
-                                  ? "Imbang (1-1)"
-                                  : "Kalah (0-2)"
-                              }
-                            >
-                              {f === "W" ? "M" : f === "D" ? "S" : "K"}
-                            </span>
-                          ))
-                        )}
-                      </div>
-                    </td>
-                    <td className="px-4 py-3 text-right">
-                      <div className="font-mono text-lg font-black text-emerald-500 tabular-score">
-                        {row.totalPoints}
-                      </div>
-                      <div className="font-mono text-[10px] text-slate-400 tabular-score">
-                        {row.attendancePoints}H + {row.matchPoints}M
-                      </div>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-      </section>
-
-      {/* Awards & Badges Musim */}
-      {data && data.awards.length > 0 && (
-        <section>
-          <div className="mb-4 flex items-center justify-between">
-            <h2 className="flex items-center gap-2 font-display text-xl font-extrabold">
-              <Award className="h-5 w-5 text-amber-400" />
-              Awards &amp; Sorotan Musim
-            </h2>
-          </div>
-
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {data.awards.map((award) => (
-              <div
-                key={award.id}
-                className={`rounded-2xl border bg-gradient-to-br p-4 ${ACCENT_STYLE[award.accent]}`}
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <div className="font-display text-sm font-extrabold">
-                      {award.title}
-                    </div>
-                    <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                      {award.subtitle}
-                    </p>
-                  </div>
-                  <span className="shrink-0 rounded-lg bg-black/10 px-2.5 py-1 font-mono text-xs font-extrabold dark:bg-white/10">
-                    {award.metric}
-                  </span>
-                </div>
-
-                <div className="mt-3 flex flex-wrap items-center gap-2">
-                  {award.players.map((p) => (
-                    <Link
-                      key={p.id}
-                      href={`/players/${p.id}`}
-                      className="inline-flex items-center gap-2 rounded-full bg-white/80 py-1 pl-1 pr-3 text-xs font-bold text-slate-900 shadow-sm transition hover:scale-[1.02] dark:bg-slate-900/80 dark:text-white"
-                    >
-                      <PlayerAvatar
-                        name={p.name}
-                        color={p.avatarColor}
-                        size="xs"
-                      />
-                      <span>{p.nickname}</span>
-                    </Link>
-                  ))}
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {/* Partner Chemistry & Recent / Live Matches */}
-      <section className="grid gap-6 lg:grid-cols-12">
-        {/* Top Partner Chemistry */}
-        <div className="surface-card rounded-3xl p-5 lg:col-span-5">
-          <div className="mb-4 flex items-center justify-between">
-            <h2 className="flex items-center gap-2 font-display text-lg font-extrabold">
-              <HeartHandshake className="h-5 w-5 text-violet-500" />
-              Top Partner Chemistry
-            </h2>
             <Link
-              href="/h2h"
-              className="text-xs font-bold text-emerald-500 hover:underline"
+              href={seasonId ? `/stats?season=${seasonId}` : "/stats"}
+              className="inline-flex shrink-0 items-center gap-1 font-semibold text-primary hover:underline"
             >
-              Lihat semua
+              Statistik Lengkap &amp; Awards
+              <ArrowUpRight className="h-3.5 w-3.5" />
             </Link>
           </div>
 
-          <div className="space-y-2.5">
-            {data?.topPairs.slice(0, 6).map((pair, idx) => (
-              <Link
-                key={pair.pairKey}
-                href={`/h2h?playerA=${pair.player1.id}&playerB=${pair.player2.id}`}
-                className="flex items-center justify-between gap-3 rounded-xl bg-slate-100/70 p-3 transition hover:bg-emerald-500/10 dark:bg-slate-900/60"
-              >
-                <div className="flex items-center gap-3">
-                  <span className="w-4 font-mono text-xs font-bold text-slate-400">
-                    {idx + 1}
-                  </span>
-                  <div className="flex -space-x-2">
-                    <PlayerAvatar
-                      name={pair.player1.name}
-                      color={pair.player1.avatarColor}
-                      size="sm"
-                    />
-                    <PlayerAvatar
-                      name={pair.player2.name}
-                      color={pair.player2.avatarColor}
-                      size="sm"
-                    />
-                  </div>
-                  <div>
-                    <div className="text-sm font-bold">
-                      {pair.player1.nickname} &amp; {pair.player2.nickname}
-                    </div>
-                    <div className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
-                      {pair.played} main • {pair.wins}M-{pair.draws}S-
-                      {pair.losses}K
-                    </div>
-                  </div>
-                </div>
-
-                <div className="text-right font-mono tabular-score">
-                  <div className="text-sm font-extrabold text-emerald-500">
-                    {pair.winRate}% WR
-                  </div>
-                  <div className="text-[11px] text-slate-500">
-                    {pair.pointDiff >= 0 ? `+${pair.pointDiff}` : pair.pointDiff}{" "}
-                    skor
-                  </div>
-                </div>
-              </Link>
-            ))}
-
-            {(!data || data.topPairs.length === 0) && (
-              <p className="py-6 text-center text-xs text-slate-500">
-                Belum ada data duet ganda.
-              </p>
-            )}
-          </div>
+          <AwardLegend className="border-t border-border/60 pt-2.5" />
         </div>
-
-        {/* Live & Recent Matches */}
-        <div className="space-y-4 lg:col-span-7">
-          <div className="flex items-center justify-between">
-            <h2 className="flex items-center gap-2 font-display text-lg font-extrabold">
-              <Flame className="h-5 w-5 text-emerald-500" />
-              Pertandingan Berlangsung &amp; Terbaru
-            </h2>
-            <Link
-              href="/matchdays"
-              className="inline-flex items-center gap-1 text-xs font-bold text-emerald-500 hover:underline"
-            >
-              Semua Matchday <ChevronRight className="h-4 w-4" />
-            </Link>
-          </div>
-
-          <div className="grid gap-3 sm:grid-cols-2">
-            {data?.liveMatches.slice(0, 2).map((m) => (
-              <MatchCard key={m.id} match={m} showMatchday />
-            ))}
-            {data?.recentMatches.slice(0, 4).map((m) => (
-              <MatchCard key={m.id} match={m} showMatchday />
-            ))}
-          </div>
-
-          {data &&
-            data.liveMatches.length === 0 &&
-            data.recentMatches.length === 0 && (
-              <div className="surface-card rounded-2xl p-8 text-center text-sm text-slate-500">
-                Belum ada pertandingan tercatat. Admin dapat membuat Matchday
-                Rabu di menu Matchday.
-              </div>
-            )}
-
-          <div className="flex justify-end">
-            <Link
-              href="/h2h"
-              className="inline-flex items-center gap-2 rounded-xl border border-slate-300 px-4 py-2 text-xs font-bold transition hover:border-emerald-500 hover:text-emerald-500 dark:border-slate-700"
-            >
-              <Swords className="h-4 w-4" />
-              Eksplorasi Head-to-Head Antar Pemain
-            </Link>
-          </div>
-        </div>
-      </section>
+      </Card>
     </div>
+  );
+}
+
+export default function StandingsHomePage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="space-y-5">
+          <Skeleton className="h-24 w-full rounded-xl" />
+          <Skeleton className="h-[480px] w-full rounded-xl" />
+        </div>
+      }
+    >
+      <StandingsContent />
+    </Suspense>
   );
 }

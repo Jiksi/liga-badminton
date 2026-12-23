@@ -4,12 +4,12 @@ import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/auth";
 import { apiError, handleRouteError } from "@/lib/api";
 
+const INK_STYLES = ["folk", "studio", "clay", "doodle", "pop", "ink"] as const;
+
 const createPlayerSchema = z.object({
-  name: z.string().min(2, "Nama pemain minimal 2 karakter").max(60),
-  nickname: z.string().min(1, "Nama panggilan wajib diisi").max(24),
-  department: z.string().min(1, "Divisi wajib diisi").max(40),
-  avatarColor: z.string().min(4).max(20).optional().default("#10b981"),
-  playStyle: z.string().max(40).optional().nullable(),
+  name: z.string().trim().min(2, "Nama pemain minimal 2 karakter").max(60),
+  avatarSeed: z.string().trim().max(120).optional().default(""),
+  avatarStyle: z.enum(INK_STYLES).optional().default("folk"),
   isActive: z.boolean().optional().default(true),
 });
 
@@ -34,7 +34,12 @@ export async function POST(req: Request) {
     }
 
     const created = await prisma.player.create({
-      data: parsed.data,
+      data: {
+        name: parsed.data.name,
+        avatarSeed: parsed.data.avatarSeed || parsed.data.name,
+        avatarStyle: parsed.data.avatarStyle,
+        isActive: parsed.data.isActive,
+      },
     });
     return NextResponse.json(created, { status: 201 });
   } catch (err) {

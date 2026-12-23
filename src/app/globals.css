@@ -1,4 +1,6 @@
 @import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
 
 @custom-variant dark (&:where(.dark, .dark *));
 
@@ -9,57 +11,119 @@
 }
 
 :root {
-  --bg-canvas: #f2f6f4;
-  --bg-card: #ffffff;
-  --bg-elevated: #f8faf9;
-  --border-subtle: #dce5e0;
-  --text-primary: #0f172a;
-  --text-secondary: #475569;
-  --accent-court: #059669;
-  --accent-gold: #d97706;
+  --radius: 0.5rem;
+  /* Clean Premier League inspired light surface */
+  --background: #f6f7f9;
+  --foreground: #0f172a;
+  --card: #ffffff;
+  --card-foreground: #0f172a;
+  --popover: #ffffff;
+  --popover-foreground: #0f172a;
+  --primary: #37003c;
+  --primary-foreground: #ffffff;
+  --secondary: #f1f5f9;
+  --secondary-foreground: #0f172a;
+  --muted: #f1f5f9;
+  --muted-foreground: #64748b;
+  --accent: #f1f5f9;
+  --accent-foreground: #0f172a;
+  --destructive: #e11d48;
+  --border: #e2e8f0;
+  --input: #cbd5e1;
+  --ring: #37003c;
+
+  /* Dynamic league branding tokens (overridden at runtime by ThemeProvider) */
+  --league-brand: #37003c;
+  --league-brand-fg: #ffffff;
+  --league-soft-bg: rgba(55, 0, 60, 0.08);
+  --league-soft-border: rgba(55, 0, 60, 0.22);
+  --league-accent: #37003c;
+  --league-chart: #7e22ce;
+
+  --chart-1: var(--league-chart);
+  --chart-2: #059669;
+  --chart-3: #0284c7;
+  --chart-4: #d97706;
+  --chart-5: #e11d48;
 }
 
 .dark {
-  --bg-canvas: #070c15;
-  --bg-card: #0e1624;
-  --bg-elevated: #152033;
-  --border-subtle: #1e2d44;
-  --text-primary: #f1f5f9;
-  --text-secondary: #94a3b8;
-  --accent-court: #10b981;
-  --accent-gold: #facc15;
+  --background: #090d16;
+  --foreground: #f8fafc;
+  --card: #111827;
+  --card-foreground: #f8fafc;
+  --popover: #111827;
+  --popover-foreground: #f8fafc;
+  --primary: #c084fc;
+  --primary-foreground: #09090b;
+  --secondary: #1e293b;
+  --secondary-foreground: #f8fafc;
+  --muted: #1e293b;
+  --muted-foreground: #94a3b8;
+  --accent: #1e293b;
+  --accent-foreground: #f8fafc;
+  --destructive: #fb7185;
+  --border: #1f2937;
+  --input: #334155;
+  --ring: #c084fc;
+
+  --league-brand: #37003c;
+  --league-brand-fg: #ffffff;
+  --league-soft-bg: rgba(192, 132, 252, 0.14);
+  --league-soft-border: rgba(192, 132, 252, 0.3);
+  --league-accent: #c084fc;
+  --league-chart: #c084fc;
 }
 
-html,
-body {
-  background-color: var(--bg-canvas);
-  color: var(--text-primary);
-  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
-  -webkit-font-smoothing: antialiased;
+@theme inline {
+  --radius-sm: calc(var(--radius) * 0.75);
+  --radius-md: calc(var(--radius) * 0.9);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.35);
+  --radius-2xl: calc(var(--radius) * 1.75);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
 }
 
-.court-grid-bg {
-  background-image:
-    linear-gradient(to right, rgba(16, 185, 129, 0.05) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(16, 185, 129, 0.05) 1px, transparent 1px);
-  background-size: 40px 40px;
-}
-
-.surface-card {
-  background-color: var(--bg-card);
-  border: 1px solid var(--border-subtle);
-}
-
-.surface-elevated {
-  background-color: var(--bg-elevated);
-  border: 1px solid var(--border-subtle);
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html,
+  body {
+    @apply bg-background text-foreground;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    -webkit-font-smoothing: antialiased;
+  }
 }
 
 .tabular-score {
   font-variant-numeric: tabular-nums;
 }
 
-/* Custom subtle scrollbars */
+/* Subtle clean scrollbars */
 ::-webkit-scrollbar {
   width: 7px;
   height: 7px;
@@ -70,10 +134,10 @@ body {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(148, 163, 184, 0.3);
+  background: rgba(148, 163, 184, 0.35);
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(148, 163, 184, 0.5);
+  background: rgba(148, 163, 184, 0.55);
 }

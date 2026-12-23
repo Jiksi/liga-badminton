@@ -1,27 +1,27 @@
-# Liga Badminton Kantor
+# Liga Badminton
 
-Website pelacakan liga badminton kantor berbasis **Next.js (App Router) + TypeScript + Tailwind CSS + Prisma ORM (SQLite)**.
+Website pelacakan liga badminton berbasis **Next.js 15 (App Router) + TypeScript + Tailwind CSS v4 + shadcn/ui + Prisma ORM (SQLite) + Inkfolk Avatars**, dengan tampilan clean bergaya Premier League.
 
 ## Fitur Utama
 
-- **Klasemen Individu & Poin Kehadiran**:
-  - Default aturan Rabu kantor: **2 Set × 21 Poin** (deuce max 30) — **Menang (2–0) = +2 poin**, **Imbang (1–1) = +1 poin**, **Kalah (0–2) = 0 poin**, plus **+1 poin kehadiran** setiap hadir di Matchday.
-  - Format skor (2 Set × 21, 1 Set × 30, Best-of-3 × 21) & bobot poin dapat dikonfigurasi per musim.
-  - Tie-breaker otomatis: Total Poin → Selisih Set → Selisih Skor → Win Rate → Total Poin Dicetak.
-- **Matchday Rabu & Indikator Kuota 2 Match**:
-  - Check-in kehadiran pemain (`+1 poin`) dan pantau indikator jatah `x/2` match per pemain per Rabu.
-  - Tombol **Acak Pasangan Adil** (memprioritaskan pemain hadir dengan jumlah main paling sedikit).
-  - Mendukung match resmi liga maupun match Exhibition (tambahan).
-- **Live Scoreboard Digital di Lapangan**:
-  - Tampilan responsif layar penuh untuk HP/tablet di pinggir lapangan.
-  - Ketuk layar +1, Undo, indikator servis otomatis, tukar sisi otomatis antar set, deteksi Deuce / Set Point / Match Point, dan simpan langsung ke Matchday & Klasemen.
-- **Statistik Mendalam, H2H, Partner Chemistry & Awards**:
-  - Profil pemain lengkap dengan **Grafik Tren Poin Kumulatif per Rabu**, Win Streak, Partner Chemistry, dan Rekor Lawan.
-  - **Head-to-Head Explorer**: Bandingkan 2 pemain baik saat saling berhadapan (Versus) maupun saat satu tim (Duet).
-  - **Awards & Badges Otomatis**: MVP Pemuncak, Paling Rajin Rabu, Win Streak Terpanjang, Mesin Poin, Duet Maut, dan Spesialis Imbang 1–1.
-- **Akses Publik View-Only + Panel Admin**:
-  - Semua karyawan bebas melihat klasemen, statistik, H2H, dan scoreboard tanpa login.
-  - Panel Admin terproteksi cookie HTTP-only JWT untuk kelola pemain, musim, matchday, skor, identitas liga, dan reset data contoh.
+- **Halaman Utama Fokus Klasemen (`/`):**
+  - Desain tabel klasemen bersih bergaya Premier League dengan kolom posisi & pemain *sticky* di layar mobile.
+  - **Ikon Award Interaktif di Samping Nama**: *MVP Pemuncak*, *Paling Rajin*, *On Fire (Win Streak)*, *Mesin Poin*, *Duet Maut*, *Tak Terkalahkan*, dan *Spesialis Seri* lengkap dengan popover/tooltip detail metrik dan legenda di bawah klasemen.
+  - Default aturan: **2 Set × 21 Poin** (deuce maks 30) — **Menang (2–0) = +2 poin**, **Imbang (1–1) = +1 poin**, **Kalah (0–2) = 0 poin**, plus **+1 poin kehadiran** setiap hadir di Matchday.
+- **Pusat Statistik, Awards & Head-to-Head (`/stats`):**
+  - Ringkasan KPI musim (Pemain Aktif, Total Matchday, Laga Selesai, Laga Live/Menunggu).
+  - Podium Top 3 & tampilan kartu **Awards & Sorotan Musim** secara lengkap.
+  - Peringkat **Partner Chemistry** seluruh pasangan ganda.
+  - **Head-to-Head Explorer** untuk membandingkan 2 pemain baik saat saling berhadapan (*Versus*) maupun saat satu tim (*Duet*).
+- **Kustomisasi Branding Liga (Logo & Warna Tema):**
+  - Unggah/pilih gambar **Logo Website** sendiri (PNG/JPG/SVG/WebP) dengan opsi reset ke logo default.
+  - Pilih **Warna Tema Website** melalui preset palet olahraga (*Premier Purple*, *Court Emerald*, *Royal Championship*, *Crimson Arena*, *Slate Editorial*, *Trophy Amber*) atau pemilih warna kustom (`#RRGGBB`) yang otomatis menyesuaikan Light Mode & Dark Mode.
+- **Data Pemain Ringkas & Avatar Inkfolk (`/players`):**
+  - Data pemain fokus pada nama dan avatar vektor deterministik dari **[Inkfolk](https://ink-folk.vercel.app)** (`folk`, `studio`, `clay`, `pop`, `doodle`, `ink`).
+  - Profil individu lengkap dengan grafik tren poin kumulatif per sesi, partner chemistry, dan rekor lawan.
+- **Matchday & Live Scoreboard Digital (`/matchdays`, `/scoreboard`):**
+  - Check-in kehadiran pemain (`+1 poin`), indikator kuota laga harian, dan tombol **Acak Pasangan Adil**.
+  - Live Scoreboard pinggir lapangan dengan area ketuk `+1` ergonomis, deteksi *Deuce / Set Point / Match Point*, indikator perubahan belum disimpan, dan penyimpanan langsung ke klasemen.
 
 ## Menjalankan Secara Lokal
 
@@ -35,14 +35,8 @@ npm run dev
 
 Buka `http://localhost:3000`.
 
-### Akun Admin Default (Demo)
+### Akun Admin Default (Pengembangan)
 - **Username**: `admin`
 - **Password**: `admin123`
 
-*(Dapat diubah kapan saja melalui halaman **Admin → Password & Reset**.)*
-
-## Migrasi ke PostgreSQL / Supabase (Saat Deploy Online)
-
-1. Ubah `provider = "sqlite"` menjadi `provider = "postgresql"` di `prisma/schema.prisma`.
-2. Ganti `DATABASE_URL` di `.env` (atau Environment Variables Vercel) dengan connection string PostgreSQL / Supabase.
-3. Jalankan `npx prisma db push` dan `npm run db:seed`.
+*(Dapat diubah kapan saja melalui halaman **Admin → Keamanan & Reset**.)*

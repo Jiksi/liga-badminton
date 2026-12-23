@@ -7,7 +7,18 @@ import React, {
   useEffect,
   useState,
 } from "react";
-import { Lock, ShieldCheck, X } from "lucide-react";
+import { Lock, ShieldCheck } from "lucide-react";
+import { toast } from "sonner";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 
 export interface AdminUserInfo {
   userId: string;
@@ -33,6 +44,8 @@ const AuthContext = createContext<AuthContextValue>({
   logout: async () => {},
 });
 
+const IS_DEV = process.env.NODE_ENV !== "production";
+
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [admin, setAdmin] = useState<AdminUserInfo | null>(null);
   const [loading, setLoading] = useState(true);
@@ -45,6 +58,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const refreshAuth = useCallback(async () => {
     try {
       const res = await fetch("/api/auth/me", { cache: "no-store" });
+      if (!res.ok) {
+        setAdmin(null);
+        return;
+      }
       const data = await res.json();
       setAdmin(data.authenticated ? data.admin : null);
     } catch {
@@ -61,6 +78,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const logout = async () => {
     await fetch("/api/auth/logout", { method: "POST" });
     setAdmin(null);
+    toast.info("Keluar dari mode Admin");
   };
 
   const handleLogin = async (e: React.FormEvent) => {
@@ -75,12 +93,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || "Gagal login");
+        setError(data.error || "Username atau password salah");
         return;
       }
       setAdmin(data.admin);
       setPassword("");
       setModalOpen(false);
+      toast.success(`Selamat datang, ${data.admin.name}`);
     } catch {
       setError("Koneksi ke server gagal");
     } finally {
@@ -104,81 +123,70 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     >
       {children}
 
-      {modalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
-          <div className="surface-card relative w-full max-w-md rounded-2xl p-6 shadow-2xl">
-            <button
-              onClick={() => setModalOpen(false)}
-              className="absolute right-4 top-4 rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-200/50 hover:text-slate-900 dark:hover:bg-slate-800 dark:hover:text-white"
-              aria-label="Tutup"
-            >
-              <X className="h-5 w-5" />
-            </button>
-
-            <div className="mb-5 flex items-center gap-3">
-              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-500">
-                <ShieldCheck className="h-6 w-6" />
+      <Dialog open={modalOpen} onOpenChange={setModalOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <div className="mb-1 flex items-center gap-3">
+              <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+                <ShieldCheck className="h-5 w-5" />
               </div>
               <div>
-                <h2 className="font-display text-lg font-bold">Login Admin Panitia</h2>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Masuk untuk kelola matchday, input skor, pemain &amp; musim.
-                </p>
+                <DialogTitle className="font-display text-lg font-extrabold">
+                  Login Admin Panitia
+                </DialogTitle>
+                <DialogDescription className="text-xs">
+                  Masuk untuk kelola matchday, skor, pemain, dan identitas liga.
+                </DialogDescription>
               </div>
             </div>
+          </DialogHeader>
 
-            <form onSubmit={handleLogin} className="space-y-4">
-              <div>
-                <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                  Username
-                </label>
-                <input
-                  type="text"
-                  value={username}
-                  onChange={(e) => setUsername(e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 dark:border-slate-700 dark:bg-slate-900/80"
-                  placeholder="admin"
-                  required
-                />
+          <form onSubmit={handleLogin} className="space-y-4 pt-1">
+            <div className="space-y-1.5">
+              <Label htmlFor="admin-username">Username</Label>
+              <Input
+                id="admin-username"
+                type="text"
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                placeholder="admin"
+                required
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="admin-password">Password</Label>
+              <Input
+                id="admin-password"
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Masukkan password admin"
+                required
+                autoFocus
+              />
+            </div>
+
+            {error && (
+              <div className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs font-medium text-destructive">
+                {error}
               </div>
+            )}
 
-              <div>
-                <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                  Password
-                </label>
-                <input
-                  type="password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 dark:border-slate-700 dark:bg-slate-900/80"
-                  placeholder="Masukkan password admin"
-                  required
-                  autoFocus
-                />
-              </div>
+            <Button type="submit" className="w-full font-bold" disabled={submitting}>
+              <Lock className="mr-1.5 h-4 w-4" />
+              {submitting ? "Memverifikasi..." : "Masuk sebagai Admin"}
+            </Button>
 
-              {error && (
-                <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-xs font-medium text-rose-500">
-                  {error}
-                </div>
-              )}
-
-              <button
-                type="submit"
-                disabled={submitting}
-                className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-500 px-4 py-2.5 text-sm font-bold text-slate-950 transition hover:bg-emerald-400 disabled:opacity-60"
-              >
-                <Lock className="h-4 w-4" />
-                {submitting ? "Memverifikasi..." : "Masuk sebagai Admin"}
-              </button>
-
-              <p className="text-center text-xs text-slate-500 dark:text-slate-400">
-                Default demo: <code className="rounded bg-slate-200 px-1.5 py-0.5 font-mono text-[11px] dark:bg-slate-800">admin</code> / <code className="rounded bg-slate-200 px-1.5 py-0.5 font-mono text-[11px] dark:bg-slate-800">admin123</code>
+            {IS_DEV && (
+              <p className="text-center text-xs text-muted-foreground">
+                Mode pengembangan: <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-[11px]">admin</code> /{" "}
+                <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-[11px]">admin123</code>
               </p>
-            </form>
-          </div>
-        </div>
-      )}
+            )}
+          </form>
+        </DialogContent>
+      </Dialog>
     </AuthContext.Provider>
   );
 }

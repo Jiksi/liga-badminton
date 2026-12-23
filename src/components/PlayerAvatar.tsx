@@ -1,43 +1,106 @@
 "use client";
 
-import React from "react";
+import React, { useMemo } from "react";
+import { createAvatarDataUri, type StyleId } from "inkfolk";
+import { cn } from "@/lib/utils";
 
-interface PlayerAvatarProps {
+export type InkfolkStyle = StyleId;
+
+export const INKFOLK_STYLES: Array<{
+  id: InkfolkStyle;
+  label: string;
+  description: string;
+}> = [
+  { id: "folk", label: "Folk", description: "Ilustrasi karakter hangat" },
+  { id: "studio", label: "Studio", description: "Potret editorial modern" },
+  { id: "clay", label: "Clay", description: "Gaya 3D lembut" },
+  { id: "pop", label: "Pop", description: "Kontras grafis tegas" },
+  { id: "doodle", label: "Doodle", description: "Sketsa kasual ekspresif" },
+  { id: "ink", label: "Ink", description: "Tinta monokrom klasik" },
+];
+
+const VALID_STYLE_SET = new Set<string>(INKFOLK_STYLES.map((s) => s.id));
+
+export interface PlayerAvatarProps {
   name: string;
-  color?: string;
+  seed?: string | null;
+  avatarStyle?: string | null;
   size?: "xs" | "sm" | "md" | "lg" | "xl";
   className?: string;
 }
 
-const SIZE_MAP = {
-  xs: "h-6 w-6 text-[10px]",
-  sm: "h-8 w-8 text-xs",
-  md: "h-10 w-10 text-sm",
-  lg: "h-12 w-12 text-base",
-  xl: "h-16 w-16 text-xl",
+const SIZE_CLASSES: Record<NonNullable<PlayerAvatarProps["size"]>, string> = {
+  xs: "h-6 w-6",
+  sm: "h-8 w-8",
+  md: "h-10 w-10",
+  lg: "h-12 w-12",
+  xl: "h-16 w-16",
 };
 
-export function getInitials(name: string): string {
-  const parts = name.trim().split(/\s+/);
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+const SIZE_PX: Record<NonNullable<PlayerAvatarProps["size"]>, number> = {
+  xs: 48,
+  sm: 64,
+  md: 80,
+  lg: 96,
+  xl: 128,
+};
+
+export function normalizeInkfolkStyle(style?: string | null): InkfolkStyle {
+  if (style && VALID_STYLE_SET.has(style)) {
+    return style as InkfolkStyle;
+  }
+  return "folk";
 }
 
 export function PlayerAvatar({
   name,
-  color = "#10b981",
+  seed,
+  avatarStyle,
   size = "md",
-  className = "",
+  className,
 }: PlayerAvatarProps) {
+  const resolvedStyle = normalizeInkfolkStyle(avatarStyle);
+  const resolvedSeed = (seed && seed.trim()) || name || "Player";
+  const px = SIZE_PX[size];
+
+  const dataUri = useMemo(() => {
+    try {
+      return createAvatarDataUri({
+        style: resolvedStyle,
+        seed: resolvedSeed,
+        size: px,
+        shape: "circle",
+        motion: false,
+      });
+    } catch {
+      return createAvatarDataUri({
+        style: "folk",
+        seed: resolvedSeed,
+        size: px,
+        shape: "circle",
+        motion: false,
+      });
+    }
+  }, [resolvedStyle, resolvedSeed, px]);
+
   return (
-    <div
-      className={`inline-flex shrink-0 items-center justify-center rounded-full font-display font-bold text-white shadow-inner ring-2 ring-white/15 ${SIZE_MAP[size]} ${className}`}
-      style={{
-        background: `linear-gradient(135deg, ${color}, ${color}cc)`,
-      }}
-      title={name}
+    <span
+      className={cn(
+        "relative inline-flex shrink-0 overflow-hidden rounded-full bg-muted ring-1 ring-border",
+        SIZE_CLASSES[size],
+        className
+      )}
     >
-      {getInitials(name)}
-    </div>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src={dataUri}
+        alt={name}
+        width={px}
+        height={px}
+        className="h-full w-full object-cover"
+        loading="lazy"
+        decoding="async"
+      />
+    </span>
   );
 }

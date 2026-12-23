@@ -22,6 +22,7 @@ export interface LeagueSettingsState {
   playDay: string;
   logoUrl: string | null;
   themeColor: string;
+  updatedAt?: number;
 }
 
 const DEFAULT_SETTINGS: LeagueSettingsState = {
@@ -31,6 +32,7 @@ const DEFAULT_SETTINGS: LeagueSettingsState = {
   playDay: "Rabu",
   logoUrl: null,
   themeColor: DEFAULT_THEME_COLOR,
+  updatedAt: 0,
 };
 
 interface ThemeContextValue {
@@ -70,11 +72,81 @@ function applyCssTokens(colorHex: string, mode: ThemeMode) {
   root.style.setProperty("--league-chart", tokens.chartStroke);
 }
 
-export function ThemeProvider({ children }: { children: React.ReactNode }) {
+function parseTimestamp(value: unknown): number {
+  if (typeof value === "number" && Number.isFinite(value)) return value;
+  if (typeof value === "string") {
+    const parsed = Date.parse(value);
+    if (Number.isFinite(parsed)) return parsed;
+  }
+  return 0;
+}
+
+function syncHeadBranding(settings: LeagueSettingsState) {
+  if (typeof document === "undefined") return;
+  const appName = settings.leagueName || "Liga Badminton";
+  const version =
+    settings.updatedAt && settings.updatedAt > 0
+      ? encodeURIComponent(String(settings.updatedAt))
+      : "default";
+
+  document.title = `${appName} — Klasemen, Statistik & Matchday`;
+
+  const updateMeta = (name: string, content: string) => {
+    const meta = document.querySelector<HTMLMetaElement>(`meta[name="${name}"]`);
+    if (meta) meta.content = content;
+  };
+  updateMeta("application-name", appName);
+  updateMeta("apple-mobile-web-app-title", appName);
+
+  const manifestLink = document.querySelector<HTMLLinkElement>('link[rel="manifest"]');
+  if (manifestLink) {
+    const nextManifestHref = `/manifest.webmanifest?v=${version}`;
+    if (manifestLink.getAttribute("href") !== nextManifestHref) {
+      manifestLink.href = nextManifestHref;
+    }
+  }
+
+  const appleLinks = document.querySelectorAll<HTMLLinkElement>(
+    'link[rel="apple-touch-icon"]'
+  );
+  const nextAppleHref = `/api/pwa-icon?size=180&purpose=apple&v=${version}`;
+  appleLinks.forEach((link) => {
+    if (link.getAttribute("href") !== nextAppleHref) {
+      link.href = nextAppleHref;
+    }
+  });
+
+  const iconLinks = document.querySelectorAll<HTMLLinkElement>(
+    'link[rel="icon"], link[rel="shortcut icon"]'
+  );
+  iconLinks.forEach((link) => {
+    const sizeAttr = link.getAttribute("sizes") || "";
+    const size = sizeAttr.startsWith("512") ? "512" : "192";
+    const nextHref = `/api/pwa-icon?size=${size}&purpose=any&v=${version}`;
+    if (link.getAttribute("href") !== nextHref) {
+      link.href = nextHref;
+    }
+  });
+}
+
+export function ThemeProvider({
+  children,
+  initialSettings,
+}: {
+  children: React.ReactNode;
+  initialSettings?: LeagueSettingsState;
+}) {
+  const resolvedInitial: LeagueSettingsState = initialSettings
+    ? {
+        ...initialSettings,
+        themeColor: normalizeHexColor(initialSettings.themeColor),
+      }
+    : DEFAULT_SETTINGS;
+
   const [theme, setTheme] = useState<ThemeMode>("light");
   const [mounted, setMounted] = useState(false);
   const [leagueSettings, setLeagueSettings] =
-    useState<LeagueSettingsState>(DEFAULT_SETTINGS);
+    useState<LeagueSettingsState>(resolvedInitial);
   const [previewColor, setPreviewColor] = useState<string | null>(null);
 
   const refreshLeagueSettings = useCallback(async () => {
@@ -89,6 +161,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
         playDay: data.playDay || DEFAULT_SETTINGS.playDay,
         logoUrl: data.logoUrl || null,
         themeColor: normalizeHexColor(data.themeColor),
+        updatedAt: parseTimestamp(data.updatedAt),
       };
       setLeagueSettings(next);
       try {
@@ -101,24 +174,29 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     let initialMode: ThemeMode = "light";
-    let cachedColor = DEFAULT_THEME_COLOR;
+    let effectiveColor = resolvedInitial.themeColor;
     try {
       const savedMode = localStorage.getItem("liga-theme") as ThemeMode | null;
       if (savedMode === "dark" || savedMode === "light") {
         initialMode = savedMode;
       }
-      const savedColor = localStorage.getItem("liga-theme-color");
-      if (savedColor) {
-        cachedColor = normalizeHexColor(savedColor);
-        setLeagueSettings((prev) => ({ ...prev, themeColor: cachedColor }));
+      if (initialSettings) {
+        localStorage.setItem("liga-theme-color", effectiveColor);
+      } else {
+        const savedColor = localStorage.getItem("liga-theme-color");
+        if (savedColor) {
+          effectiveColor = normalizeHexColor(savedColor);
+          setLeagueSettings((prev) => ({ ...prev, themeColor: effectiveColor }));
+        }
       }
     } catch {}
 
     setTheme(initialMode);
     document.documentElement.classList.toggle("dark", initialMode === "dark");
-    applyCssTokens(cachedColor, initialMode);
+    applyCssTokens(effectiveColor, initialMode);
     setMounted(true);
     refreshLeagueSettings();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [refreshLeagueSettings]);
 
   const activeColor = previewColor
@@ -147,20 +225,17 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     }
   }, [theme, activeColor, mounted]);
 
-  // Dynamically sync browser favicon if custom logo is configured
+  // Dynamically sync PWA manifest, icons, and title whenever league branding updates
   useEffect(() => {
-    if (!mounted || typeof document === "undefined") return;
-    if (!leagueSettings.logoUrl) return;
-    let link = document.querySelector(
-      "link[rel~='icon']"
-    ) as HTMLLinkElement | null;
-    if (!link) {
-      link = document.createElement("link");
-      link.rel = "icon";
-      document.head.appendChild(link);
-    }
-    link.href = leagueSettings.logoUrl;
-  }, [leagueSettings.logoUrl, mounted]);
+    if (!mounted) return;
+    syncHeadBranding(leagueSettings);
+  }, [
+    mounted,
+    leagueSettings.leagueName,
+    leagueSettings.logoUrl,
+    leagueSettings.themeColor,
+    leagueSettings.updatedAt,
+  ]);
 
   const setThemeMode = useCallback((next: ThemeMode) => {
     setTheme(next);
@@ -180,9 +255,10 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const setLeagueSettingsState = useCallback((next: LeagueSettingsState) => {
-    const normalized = {
+    const normalized: LeagueSettingsState = {
       ...next,
       themeColor: normalizeHexColor(next.themeColor),
+      updatedAt: next.updatedAt || Date.now(),
     };
     setLeagueSettings(normalized);
     try {

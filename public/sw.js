@@ -1,19 +1,8 @@
-const STATIC_CACHE = "liga-badminton-static-v1";
-const API_CACHE = "liga-badminton-api-v1";
-const PRECACHE_URLS = [
-  "/icons/icon-192x192.png",
-  "/icons/icon-512x512.png",
-  "/icons/apple-touch-icon.png",
-];
+const STATIC_CACHE = "liga-badminton-static-v2";
+const API_CACHE = "liga-badminton-api-v2";
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(
-    caches
-      .open(STATIC_CACHE)
-      .then((cache) => cache.addAll(PRECACHE_URLS))
-      .catch(() => undefined)
-      .then(() => self.skipWaiting())
-  );
+  event.waitUntil(self.skipWaiting());
 });
 
 self.addEventListener("activate", (event) => {
@@ -32,11 +21,15 @@ self.addEventListener("activate", (event) => {
   );
 });
 
+function isDynamicBrandingRequest(pathname) {
+  return (
+    pathname === "/manifest.webmanifest" || pathname === "/api/pwa-icon"
+  );
+}
+
 function isStaticAsset(pathname) {
   return (
     pathname.startsWith("/_next/static/") ||
-    pathname.startsWith("/icons/") ||
-    pathname === "/manifest.webmanifest" ||
     /\.(?:png|jpg|jpeg|webp|svg|ico|woff2?|css|js)$/i.test(pathname)
   );
 }
@@ -54,7 +47,26 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // API requests: Network-first so standings & scores stay always up-to-date
+  // Dynamic PWA manifest & icons: Network-first so theme/icon changes reflect immediately
+  if (isDynamicBrandingRequest(url.pathname)) {
+    event.respondWith(
+      fetch(request)
+        .then((response) => {
+          if (response.ok) {
+            const cloned = response.clone();
+            caches
+              .open(API_CACHE)
+              .then((cache) => cache.put(request, cloned))
+              .catch(() => undefined);
+          }
+          return response;
+        })
+        .catch(() => caches.match(request))
+    );
+    return;
+  }
+
+  // API requests: Network-first so standings, scores & settings stay always up-to-date
   if (url.pathname.startsWith("/api/")) {
     event.respondWith(
       fetch(request)
@@ -73,7 +85,9 @@ self.addEventListener("fetch", (event) => {
             (cached) =>
               cached ||
               new Response(
-                JSON.stringify({ error: "Sedang offline. Periksa koneksi internet." }),
+                JSON.stringify({
+                  error: "Sedang offline. Periksa koneksi internet.",
+                }),
                 {
                   status: 503,
                   headers: { "Content-Type": "application/json" },
@@ -85,7 +99,7 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Static assets: Cache-first with network fallback
+  // Static build assets: Cache-first with network fallback
   if (isStaticAsset(url.pathname)) {
     event.respondWith(
       caches.match(request).then((cached) => {

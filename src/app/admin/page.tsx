@@ -134,7 +134,7 @@ async function resizeImageFileToDataUrl(file: File): Promise<string> {
     });
   }
 
-  // Downscale raster images to max 256x256 PNG/WebP to keep DB lightweight & crisp
+  // Downscale raster images to max 512x512 PNG so navbar & PWA 512px icons stay crisp
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onerror = () => reject(new Error("Gagal membaca file gambar."));
@@ -142,7 +142,7 @@ async function resizeImageFileToDataUrl(file: File): Promise<string> {
       const img = new Image();
       img.onerror = () => reject(new Error("File gambar rusak atau tidak didukung."));
       img.onload = () => {
-        const maxDim = 256;
+        const maxDim = 512;
         const ratio = Math.min(1, maxDim / Math.max(img.width, img.height));
         const targetW = Math.max(1, Math.round(img.width * ratio));
         const targetH = Math.max(1, Math.round(img.height * ratio));
@@ -478,6 +478,7 @@ export default function AdminPage() {
         playDay: json.playDay || "Rabu",
         logoUrl: json.logoUrl || null,
         themeColor: normalizeHexColor(json.themeColor),
+        updatedAt: json.updatedAt ? Date.parse(json.updatedAt) : Date.now(),
       });
       toast.success("Identitas, logo & warna tema liga berhasil disimpan!");
     } finally {

@@ -129,6 +129,22 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     if (!mounted) return;
     document.documentElement.classList.toggle("dark", theme === "dark");
     applyCssTokens(activeColor, theme);
+
+    // Sync PWA status-bar / browser theme-color with active league theme
+    const metaColor = theme === "dark" ? "#090d16" : activeColor;
+    const metas = document.querySelectorAll<HTMLMetaElement>(
+      'meta[name="theme-color"]'
+    );
+    if (metas.length > 0) {
+      metas.forEach((meta) => {
+        meta.content = metaColor;
+      });
+    } else {
+      const meta = document.createElement("meta");
+      meta.name = "theme-color";
+      meta.content = metaColor;
+      document.head.appendChild(meta);
+    }
   }, [theme, activeColor, mounted]);
 
   // Dynamically sync browser favicon if custom logo is configured
